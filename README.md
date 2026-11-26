@@ -1,5 +1,7 @@
 # 迷你 Coding Agent（Python / LLM 工具调用）
 
+[![tests](https://github.com/zyh1901519038-ops/mini-coding-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/zyh1901519038-ops/mini-coding-agent/actions/workflows/tests.yml)
+
 一个命令行编程助手：**模型决定调用哪个工具 → 程序执行 → 结果回填 → 循环直到任务完成**。
 只用 Python 标准库，无三方依赖。
 
