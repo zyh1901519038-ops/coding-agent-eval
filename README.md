@@ -1,6 +1,10 @@
 # Coding Agent Eval — 生产级 Coding Agent 与 Trace/Eval 评测平台
 
 [![CI](https://github.com/zyh1901519038-ops/coding-agent-eval/actions/workflows/ci.yml/badge.svg)](https://github.com/zyh1901519038-ops/coding-agent-eval/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Render_Online-46E3B7?logo=render&logoColor=white)](https://coding-agent-eval.onrender.com)
+
+> **公网在线体验（免登录、免填 API Key）**：👉 **[https://coding-agent-eval.onrender.com](https://coding-agent-eval.onrender.com)**
+> *(内置 121 条真实 Runs 与 DeepSeek 10 题 A/B 实测看板；免费托管实例休眠后首次打开约需 30 秒唤醒。)*
 
 一个面向工程落地的本地 Coding Agent 系统，完整覆盖 **受控沙箱执行、内置工具与 Diff 安全回滚、零依赖 stdio MCP 代码智能、原子分组双上下文优化策略、SQLite WAL 全链路 Trace、30 题双模式 Eval A/B 评测** 以及 **零构建 FastAPI + SSE 本地 Web 控制台**。
 
