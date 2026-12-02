@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>mini-agent Console — Runs, Trace &amp; Eval</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="2" />
+            <path d="M8 9L11 12L8 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M13 15H16" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </span>
+        <div class="brand-text">
+          <span class="brand-title">mini-agent</span>
+          <span class="badge badge-subtle" id="app-version">v1.0.0</span>
+        </div>
+        <span class="health-pill" id="health-pill" title="Backend health status">
+          <span class="dot dot-muted" id="health-dot"></span>
+          <span id="health-text">Connecting...</span>
+        </span>
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="Console sections">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="runs">
+          Runs &amp; Live
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="trace">
+          Trace 监控
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="eval">
+          Eval 评测
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-all" title="Refresh data">
+          刷新数据
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-theme-toggle" title="Toggle dark/light theme">
+          浅色主题
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- ==================== TAB 1: RUNS & LIVE ==================== -->
+      <section id="panel-runs" class="tab-panel active" role="tabpanel">
+        <form id="launch-form" class="card launch-bar" autocomplete="off">
+          <div class="launch-field launch-task">
+            <label for="input-task">任务指令 (Task)</label>
+            <input
+              id="input-task"
+              name="task"
+              type="text"
+              placeholder="例如：修复分页 off-by-one 边界问题并补充单元测试"
+              required
+            />
+          </div>
+          <div class="launch-field launch-workspace">
+            <label for="input-workspace">工作区路径 (Workspace)</label>
+            <input id="input-workspace" name="workspace" type="text" value="." required />
+          </div>
+          <div class="launch-field launch-select">
+            <label for="select-strategy">上下文策略</label>
+            <select id="select-strategy" name="strategy">
+              <option value="optimized" selected>optimized</option>
+              <option value="baseline">baseline</option>
+            </select>
+          </div>
+          <div class="launch-field launch-select">
+            <label for="select-mode">执行模式</label>
+            <select id="select-mode" name="mode">
+              <option value="mock" selected>mock (离线)</option>
+              <option value="live">live (API)</option>
+            </select>
+          </div>
+          <div class="launch-field launch-model">
+            <label for="input-model">模型 (可选)</label>
+            <input id="input-model" name="model" type="text" placeholder="auto" />
+          </div>
+          <div class="launch-submit">
+            <button type="submit" class="btn btn-primary" id="btn-launch-run">
+              启动运行
+            </button>
+            <span class="sse-status" id="sse-status">
+              <span class="dot dot-muted" id="sse-dot"></span>
+              <span id="sse-label">Idle</span>
+            </span>
+          </div>
+        </form>
+
+        <div class="runs-workspace">
+          <aside class="card runs-sidebar">
+            <div class="panel-header">
+              <h2>运行历史</h2>
+              <span class="muted-text" id="runs-count">0 条</span>
+            </div>
+            <div class="filter-row">
+              <input
+                id="filter-runs-search"
+                type="search"
+                placeholder="搜索任务 / Run ID / 题号..."
+                aria-label="Search runs"
+              />
+              <div class="filter-selects">
+                <select id="filter-runs-strategy" aria-label="Filter by strategy">
+                  <option value="">全部策略</option>
+                  <option value="optimized">optimized</option>
+                  <option value="baseline">baseline</option>
+                </select>
+                <select id="filter-runs-status" aria-label="Filter by status">
+                  <option value="">全部状态</option>
+                  <option value="completed">completed</option>
+                  <option value="running">running</option>
+                  <option value="failed">failed</option>
+                  <option value="budget_exceeded">budget_exceeded</option>
+                  <option value="cancelled">cancelled</option>
+                </select>
+              </div>
+            </div>
+            <div id="runs-list" class="runs-list"></div>
+          </aside>
+
+          <div class="runs-detail-column">
+            <div id="run-empty-state" class="card empty-state">
+              <h3>选择一个运行记录或发起新任务</h3>
+              <p class="muted-text">
+                支持实时 SSE 步骤推流、折叠工具入参/结果、上下文压缩统计、语法高亮 Unified Diff 与一键回滚。
+              </p>
+            </div>
+
+            <div id="run-detail-container" class="hidden">
+              <div class="card run-detail-header">
+                <div class="run-header-top">
+                  <div>
+                    <div class="run-badges" id="run-header-badges"></div>
+                    <h2 id="run-header-task" class="run-title"></h2>
+                    <div class="run-meta-line" id="run-header-meta"></div>
+                  </div>
+                  <div class="run-header-actions">
+                    <button type="button" class="btn btn-ghost btn-sm" id="btn-open-in-trace">
+                      Trace 瀑布图
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="btn-export-run">
+                      导出 JSONL
+                    </button>
+                  </div>
+                </div>
+                <div class="run-metrics-strip" id="run-metrics-strip"></div>
+              </div>
+
+              <div class="subtab-bar">
+                <button type="button" class="subtab-btn active" data-subtab="steps">
+                  步骤与实时事件 (<span id="steps-badge-count">0</span>)
+                </button>
+                <button type="button" class="subtab-btn" data-subtab="diff">
+                  代码 Diff 与回滚 (<span id="diffs-badge-count">0</span>)
+                </button>
+              </div>
+
+              <div id="subpanel-steps" class="subpanel active">
+                <div id="live-stream-card" class="card live-stream-card hidden">
+                  <div class="panel-header">
+                    <h3>SSE 实时事件流</h3>
+                    <span class="badge badge-info" id="live-event-count">0 events</span>
+                  </div>
+                  <div id="live-events-feed" class="live-events-feed"></div>
+                </div>
+
+                <div id="steps-timeline" class="steps-timeline"></div>
+
+                <div id="final-answer-card" class="card final-answer-card hidden">
+                  <div class="panel-header">
+                    <h3>最终回复 (Final Answer)</h3>
+                  </div>
+                  <pre id="final-answer-text" class="code-block"></pre>
+                </div>
+              </div>
+
+              <div id="subpanel-diff" class="subpanel">
+                <div id="diff-view-root" class="card diff-container"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: TRACE MONITOR ==================== -->
+      <section id="panel-trace" class="tab-panel" role="tabpanel">
+        <div class="kpi-grid" id="trace-kpi-grid"></div>
+
+        <div class="strategy-strip" id="trace-strategy-strip"></div>
+
+        <div class="card trace-toolbar">
+          <div class="toolbar-group">
+            <label for="trace-run-select">分析运行轨迹:</label>
+            <select id="trace-run-select"></select>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-trace-open-run">
+              查看代码 Diff
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-trace-export">
+              导出 JSONL
+            </button>
+          </div>
+        </div>
+
+        <div class="charts-grid-2">
+          <div class="card chart-card">
+            <div class="panel-header">
+              <div>
+                <h3>单次运行 Waterfall 耗时瀑布图</h3>
+                <p class="muted-text">区分 LLM / Builtin Tool / MCP / Context Compaction 耗时分布</p>
+              </div>
+              <div class="chart-legend" id="waterfall-legend"></div>
+            </div>
+            <div id="waterfall-chart-container" class="chart-body"></div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="panel-header">
+              <div>
+                <h3>分轮 Token 堆叠图</h3>
+                <p class="muted-text">Prompt + Completion 消耗与上下文压缩节省量</p>
+              </div>
+              <div class="chart-legend" id="tokens-legend"></div>
+            </div>
+            <div id="turn-tokens-chart-container" class="chart-body"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="panel-header">
+            <div>
+              <h3>工具调用成功率与延迟统计</h3>
+              <p class="muted-text">支持切换当前 Run 或全局历史统计，区分内置工具与 MCP 工具</p>
+            </div>
+            <div class="segmented-control">
+              <button type="button" class="seg-btn active" data-tool-scope="global">全局统计</button>
+              <button type="button" class="seg-btn" data-tool-scope="run">当前 Run</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>工具名称</th>
+                  <th>来源 (Source)</th>
+                  <th class="num">调用次数</th>
+                  <th class="num">成功</th>
+                  <th class="num">失败</th>
+                  <th>成功率</th>
+                  <th class="num">平均耗时</th>
+                </tr>
+              </thead>
+              <tbody id="tool-stats-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: EVAL DASHBOARD ==================== -->
+      <section id="panel-eval" class="tab-panel" role="tabpanel">
+        <div class="card eval-toolbar">
+          <div class="eval-selectors">
+            <div class="toolbar-group">
+              <label for="eval-baseline-select">Baseline 批次</label>
+              <select id="eval-baseline-select"></select>
+            </div>
+            <div class="toolbar-group">
+              <label for="eval-optimized-select">Optimized 批次</label>
+              <select id="eval-optimized-select"></select>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-eval-compare">
+              刷新对比
+            </button>
+          </div>
+
+          <div class="eval-trigger-group">
+            <span class="eval-job-status hidden" id="eval-job-status"></span>
+            <button type="button" class="btn btn-primary" id="btn-trigger-eval">
+              一键触发离线 Mock A/B 评测
+            </button>
+          </div>
+        </div>
+
+        <div id="eval-empty-state" class="card empty-state">
+          <h3>暂无可对比的 Eval 评测记录</h3>
+          <p class="muted-text">
+            点击右上角「一键触发离线 Mock A/B 评测」或在终端执行 <code>uv run mini-agent eval --mode mock --compare</code>。
+          </p>
+        </div>
+
+        <div id="eval-dashboard-content" class="hidden">
+          <div class="eval-mode-banner" id="eval-mode-banner"></div>
+          <div class="kpi-grid kpi-grid-4" id="eval-delta-cards"></div>
+
+          <div class="charts-grid-2">
+            <div class="card chart-card">
+              <div class="panel-header">
+                <div>
+                  <h3>5 大类通过率对比 (Pass@1)</h3>
+                  <p class="muted-text">Baseline vs Optimized 分类柱状图</p>
+                </div>
+                <div class="chart-legend" id="eval-pass-legend"></div>
+              </div>
+              <div id="eval-category-pass-chart" class="chart-body"></div>
+            </div>
+
+            <div class="card chart-card">
+              <div class="panel-header">
+                <div>
+                  <h3>5 大类资源与延迟对比</h3>
+                  <p class="muted-text">按任务类别对比平均 Token 消耗与平均耗时</p>
+                </div>
+                <div class="segmented-control">
+                  <button type="button" class="seg-btn active" data-eval-metric="tokens">平均 Token</button>
+                  <button type="button" class="seg-btn" data-eval-metric="latency">平均耗时 (ms)</button>
+                </div>
+              </div>
+              <div id="eval-category-metric-chart" class="chart-body"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="panel-header">
+              <div>
+                <h3>30 题逐题对比明细</h3>
+                <p class="muted-text">点击任意题目的 Trace 按钮可直接下钻查看完整步骤轨迹与 Unified Diff</p>
+              </div>
+              <div class="eval-table-filters">
+                <input
+                  id="filter-eval-search"
+                  type="search"
+                  placeholder="搜索题号 (如 T19)..."
+                  aria-label="Search eval tasks"
+                />
+                <select id="filter-eval-category" aria-label="Filter category">
+                  <option value="">全部类别</option>
+                  <option value="algorithm">algorithm</option>
+                  <option value="parser">parser</option>
+                  <option value="multi_file">multi_file</option>
+                  <option value="long_context">long_context</option>
+                  <option value="testing">testing</option>
+                </select>
+                <select id="filter-eval-difficulty" aria-label="Filter difficulty">
+                  <option value="">全部难度</option>
+                  <option value="easy">easy</option>
+                  <option value="medium">medium</option>
+                  <option value="hard">hard</option>
+                </select>
+                <select id="filter-eval-change" aria-label="Filter status change">
+                  <option value="">全部变化</option>
+                  <option value="improved">提升 (Improved)</option>
+                  <option value="regressed">退步 (Regressed)</option>
+                  <option value="both_passed">均通过</option>
+                  <option value="both_failed">均失败</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>题号</th>
+                    <th>类别</th>
+                    <th>难度</th>
+                    <th>Baseline</th>
+                    <th>Optimized</th>
+                    <th class="num">Token Δ</th>
+                    <th>对比变化</th>
+                    <th>轨迹下钻</th>
+                  </tr>
+                </thead>
+                <tbody id="eval-tasks-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="chart-tooltip" class="chart-tooltip hidden" role="tooltip"></div>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
