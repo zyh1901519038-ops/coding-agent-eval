@@ -9,39 +9,52 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <div class="brand">
-        <span class="brand-logo" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" stroke-width="2" />
-            <path d="M8 9L11 12L8 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M13 15H16" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-          </svg>
-        </span>
-        <div class="brand-text">
-          <span class="brand-title">mini-agent</span>
-          <span class="badge badge-subtle" id="app-version">v1.0.0</span>
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-logo" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="1.8" />
+              <path d="M8 9.5L11 12L8 14.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M13 14.5H16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </span>
+          <div class="brand-text">
+            <span class="brand-title">mini-agent</span>
+            <span class="version-tag mono" id="app-version">v1.0.0</span>
+          </div>
         </div>
+
+        <span class="topbar-divider" aria-hidden="true"></span>
+
+        <nav class="tab-nav" role="tablist" aria-label="Console sections">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="runs">
+            Runs &amp; Live
+          </button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="trace">
+            Trace 监控
+          </button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="eval">
+            Eval 评测
+          </button>
+        </nav>
+      </div>
+
+      <div class="topbar-actions">
+        <span
+          class="demo-pill hidden"
+          id="public-demo-banner"
+          role="status"
+          title="Public Demo Mode · 预置实测数据 · 离线运行使用独立示例工作区，无需 API Key"
+        >
+          <span class="dot dot-demo"></span>
+          <span>Public Demo</span>
+        </span>
         <span class="health-pill" id="health-pill" title="Backend health status">
           <span class="dot dot-muted" id="health-dot"></span>
           <span id="health-text">Connecting...</span>
         </span>
-      </div>
-
-      <nav class="tab-nav" role="tablist" aria-label="Console sections">
-        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="runs">
-          Runs &amp; Live
-        </button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="trace">
-          Trace 监控
-        </button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="eval">
-          Eval 评测
-        </button>
-      </nav>
-
-      <div class="topbar-actions">
         <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-all" title="Refresh data">
-          刷新数据
+          刷新
         </button>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-theme-toggle" title="Toggle dark/light theme">
           浅色主题
@@ -50,10 +63,6 @@
     </header>
 
     <main class="main-content">
-      <div class="public-demo-banner hidden" id="public-demo-banner" role="status">
-        <strong>Public Demo Mode</strong>
-        · 预置实测数据 · 离线运行使用独立示例工作区，无需 API Key
-      </div>
       <!-- ==================== TAB 1: RUNS & LIVE ==================== -->
       <section id="panel-runs" class="tab-panel active" role="tabpanel">
         <form id="launch-form" class="card launch-bar" autocomplete="off">
