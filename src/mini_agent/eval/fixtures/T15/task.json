@@ -1,0 +1,21 @@
+{
+  "task_id": "T15",
+  "title": "Event bus mutation during emit",
+  "prompt": "bus.py iterates handler lists while handlers unsubscribe or subscribe, so emissions can skip callbacks or call a newly added listener in the same emission, and wildcard listeners can be invoked twice. Fix emit() to iterate a stable snapshot, call each handler at most once per emission, support '*' suffix wildcards, and let on()/off() remain safe during emit.",
+  "category": "multi_file",
+  "difficulty": "hard",
+  "probe_files": [
+    "bus.py",
+    "events.py",
+    "README.md"
+  ],
+  "clue_files": [
+    "bus.py"
+  ],
+  "clue_tokens": [
+    "EventBus"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

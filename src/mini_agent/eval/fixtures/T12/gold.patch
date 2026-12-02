@@ -1,0 +1,19 @@
+--- a/time_windows.py
++++ b/time_windows.py
+@@ -1,10 +1,14 @@
+ """Compute overlaps between ISO-8601 time windows."""
+ 
+-from datetime import datetime
++from datetime import UTC, datetime
+ 
+ 
+ def _parse_timestamp(value):
+-    return datetime.strptime(value[:19], "%Y-%m-%dT%H:%M:%S")
++    normalized = value.strip().replace("Z", "+00:00")
++    parsed = datetime.fromisoformat(normalized)
++    if parsed.tzinfo is None:
++        return parsed.replace(tzinfo=UTC)
++    return parsed.astimezone(UTC)
+ 
+ 
+ def window_overlap(start_a, end_a, start_b, end_b):

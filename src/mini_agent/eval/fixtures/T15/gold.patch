@@ -1,0 +1,30 @@
+--- a/bus.py
++++ b/bus.py
+@@ -20,13 +20,18 @@
+             pass
+ 
+     def emit(self, event, payload):
+-        called = []
+-        for handler in self._handlers.get(event, []):
++        targets = []
++        seen = set()
++        candidates = list(self._handlers.get(event, ()))
++        for pattern, handlers in list(self._handlers.items()):
++            if pattern.endswith("*") and event.startswith(pattern[:-1]):
++                candidates.extend(handlers)
++        for handler in candidates:
++            marker = id(handler)
++            if marker in seen:
++                continue
++            seen.add(marker)
++            targets.append(handler)
++        for handler in targets:
+             handler(payload)
+-            called.append(handler)
+-        for pattern, handlers in self._handlers.items():
+-            if pattern.endswith("*") and event.startswith(pattern[:-1]):
+-                for handler in handlers:
+-                    handler(payload)
+-                    called.append(handler)
+-        return len(called)
++        return len(targets)

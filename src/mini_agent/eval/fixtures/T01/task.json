@@ -1,0 +1,19 @@
+{
+  "task_id": "T01",
+  "title": "Pagination off-by-one",
+  "prompt": "The results API uses pagination.py to expose 1-based page numbers. Callers report that page 1 returns the second slice and that page 0 is silently accepted. Fix paginate() so pages are 1-based, invalid page or page_size values raise ValueError, out-of-range pages return an empty list, and total_pages is 0 for an empty input.",
+  "category": "algorithm",
+  "difficulty": "easy",
+  "probe_files": [
+    "pagination.py"
+  ],
+  "clue_files": [
+    "pagination.py"
+  ],
+  "clue_tokens": [
+    "paginate"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

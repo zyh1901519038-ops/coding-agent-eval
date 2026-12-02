@@ -1,0 +1,19 @@
+{
+  "task_id": "T08",
+  "title": "SemVer precedence",
+  "prompt": "semver.py compares versions lexicographically on the prerelease string, counts build metadata as part of the patch number and accepts leading zeroes. Implement parse_version() and compare_versions() with SemVer precedence: numeric identifiers compare numerically, alphanumeric identifiers compare lexicographically, numeric identifiers sort before alphanumeric ones, a shorter prerelease sorts first, build metadata is ignored, and malformed versions raise ValueError.",
+  "category": "parser",
+  "difficulty": "hard",
+  "probe_files": [
+    "semver.py"
+  ],
+  "clue_files": [
+    "semver.py"
+  ],
+  "clue_tokens": [
+    "compare_versions"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

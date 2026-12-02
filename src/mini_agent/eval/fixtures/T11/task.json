@@ -1,0 +1,19 @@
+{
+  "task_id": "T11",
+  "title": "Markdown table escaping",
+  "prompt": "md_table.py splits Markdown table rows on every pipe, so escaped pipes '\\\\|' become cell separators and short rows are returned ragged. Fix split_row() and parse_markdown_table(): support optional outer pipes, treat '\\\\|' as a literal pipe, strip surrounding whitespace, ignore the separator row, and pad or trim body rows to the header width.",
+  "category": "parser",
+  "difficulty": "easy",
+  "probe_files": [
+    "md_table.py"
+  ],
+  "clue_files": [
+    "md_table.py"
+  ],
+  "clue_tokens": [
+    "split_row"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

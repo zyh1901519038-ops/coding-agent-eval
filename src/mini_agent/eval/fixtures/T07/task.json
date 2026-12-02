@@ -1,0 +1,19 @@
+{
+  "task_id": "T07",
+  "title": "CSV quoted fields",
+  "prompt": "csv_reader.py parses one CSV record by splitting on commas, which breaks quoted commas and quoted quotes. Implement parse_csv_line() so double quotes protect commas, doubled quotes mean one literal quote, empty fields are preserved, and an unterminated quoted field raises ValueError.",
+  "category": "parser",
+  "difficulty": "easy",
+  "probe_files": [
+    "csv_reader.py"
+  ],
+  "clue_files": [
+    "csv_reader.py"
+  ],
+  "clue_tokens": [
+    "parse_csv_line"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

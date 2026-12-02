@@ -1,0 +1,19 @@
+{
+  "task_id": "T12",
+  "title": "ISO-8601 timezone overlap",
+  "prompt": "time_windows.py truncates timestamps to the first 19 characters, so timezone offsets and fractional seconds are silently ignored. Fix _parse_timestamp() and window_overlap(): parse ISO-8601 offsets and 'Z', treat naive timestamps as UTC, preserve fractional seconds, return the half-open overlap in seconds, and raise ValueError when a window ends before it starts.",
+  "category": "parser",
+  "difficulty": "hard",
+  "probe_files": [
+    "time_windows.py"
+  ],
+  "clue_files": [
+    "time_windows.py"
+  ],
+  "clue_tokens": [
+    "window_overlap"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

@@ -1,0 +1,19 @@
+{
+  "task_id": "T10",
+  "title": "URL query encoding",
+  "prompt": "query_string.py builds and parses URL query strings by hand, so reserved characters are not escaped, spaces and '+' are confused, and repeated keys are silently lost. Fix encode_query() and decode_query(): encode percent-escapes every reserved character with UTF-8, accepts list values, and decode returns a mapping of key to a list of decoded values with all occurrences preserved.",
+  "category": "parser",
+  "difficulty": "medium",
+  "probe_files": [
+    "query_string.py"
+  ],
+  "clue_files": [
+    "query_string.py"
+  ],
+  "clue_tokens": [
+    "encode_query"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

@@ -1,0 +1,19 @@
+{
+  "task_id": "T04",
+  "title": "Token bucket refill cap",
+  "prompt": "rate_limit.py implements a token bucket for the API gateway. The first call refills from time zero, tokens can exceed capacity, and negative counts are accepted. Repair TokenBucket: the first allow() call must not refill from the epoch, tokens are capped at capacity, count must be non-negative, capacity must be non-negative and refill_rate positive, and a request larger than the bucket simply returns False.",
+  "category": "algorithm",
+  "difficulty": "medium",
+  "probe_files": [
+    "rate_limit.py"
+  ],
+  "clue_files": [
+    "rate_limit.py"
+  ],
+  "clue_tokens": [
+    "TokenBucket"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

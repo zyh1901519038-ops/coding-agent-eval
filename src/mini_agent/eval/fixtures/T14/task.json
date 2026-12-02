@@ -1,0 +1,21 @@
+{
+  "task_id": "T14",
+  "title": "Configuration precedence",
+  "prompt": "config_loader.py merges configuration in the wrong order and leaves environment strings untyped, so a file value can beat the environment and debug flags stay as the string 'true'. Fix load_config() to apply defaults, then file values, then environment values (environment wins), match keys case-insensitively, ignore unknown keys, and coerce values to the type of the matching default.",
+  "category": "multi_file",
+  "difficulty": "medium",
+  "probe_files": [
+    "defaults.py",
+    "config_loader.py",
+    "README.md"
+  ],
+  "clue_files": [
+    "config_loader.py"
+  ],
+  "clue_tokens": [
+    "load_config"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

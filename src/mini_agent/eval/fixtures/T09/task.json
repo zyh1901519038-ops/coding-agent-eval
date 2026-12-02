@@ -1,0 +1,19 @@
+{
+  "task_id": "T09",
+  "title": "Cron field expansion",
+  "prompt": "cron.py only understands '*' and single integers, so schedules such as '*/15', '1-5' and '0,15,30,45' are rejected. Implement expand_field() and expand_expression() for five-field cron expressions: wildcard, single values, inclusive ranges, comma lists and optional /step suffixes on wildcards or ranges. Results must be sorted and de-duplicated, and out-of-range values or zero steps must raise ValueError.",
+  "category": "parser",
+  "difficulty": "medium",
+  "probe_files": [
+    "cron.py"
+  ],
+  "clue_files": [
+    "cron.py"
+  ],
+  "clue_tokens": [
+    "expand_field"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

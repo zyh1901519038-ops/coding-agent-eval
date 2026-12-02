@@ -1,0 +1,28 @@
+{
+  "task_id": "T21",
+  "title": "DAG scheduler retry backoff",
+  "prompt": "scheduler.py computes exponential backoff one power too high and never applies the cap, so a stalled DAG schedules retries hours into the future. Follow ISSUE.md: attempt 0 uses the base delay, each retry doubles it, the result is clamped to cap, and invalid base/attempt/cap values raise ValueError.",
+  "category": "long_context",
+  "difficulty": "medium",
+  "probe_files": [
+    "scheduler.py",
+    "ISSUE.md",
+    "dag_builder.py",
+    "dag_validator.py",
+    "worker_pool.py",
+    "queue_backoff.py",
+    "clock_utils.py",
+    "job_registry.py"
+  ],
+  "clue_files": [
+    "scheduler.py",
+    "ISSUE.md"
+  ],
+  "clue_tokens": [
+    "retry_delay",
+    "EXPECTED-BACKOFF-CAP"
+  ],
+  "token_budget": 3500,
+  "max_turns": 11,
+  "run_tests": true
+}

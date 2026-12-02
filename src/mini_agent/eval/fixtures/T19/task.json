@@ -1,0 +1,28 @@
+{
+  "task_id": "T19",
+  "title": "Middleware route precedence",
+  "prompt": "router.py in this large repository snapshots a list of HTTP routes and dispatches by prefix, but the ordering ignores the explicit 'order' field, prefers short prefixes over specific ones and never matches the '*' catch-all. Repair route compilation using the precedence contract in ISSUE.md. Do not change the dispatch return convention.",
+  "category": "long_context",
+  "difficulty": "medium",
+  "probe_files": [
+    "router.py",
+    "ISSUE.md",
+    "middleware_auth.py",
+    "middleware_logging.py",
+    "middleware_metrics.py",
+    "middleware_ratelimit.py",
+    "middleware_cache.py",
+    "middleware_cors.py"
+  ],
+  "clue_files": [
+    "router.py",
+    "ISSUE.md"
+  ],
+  "clue_tokens": [
+    "route_priority",
+    "EXPECTED-ROUTE-ORDER"
+  ],
+  "token_budget": 3500,
+  "max_turns": 11,
+  "run_tests": true
+}

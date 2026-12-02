@@ -1,0 +1,29 @@
+2026-05-12T08:02:00Z INFO cache infrastructure flushed batch request_id=req-020000 status=201 latency_ms=7
+2026-05-12T08:09:13Z INFO cache infrastructure served request request_id=req-020001 status=400 latency_ms=24
+2026-05-12T08:16:26Z INFO cache infrastructure evicted stale entry request_id=req-020002 status=200 latency_ms=41
+2026-05-12T08:23:39Z INFO cache infrastructure renewed lease request_id=req-020003 status=204 latency_ms=58
+2026-05-12T08:30:52Z INFO cache infrastructure processed message request_id=req-020004 status=404 latency_ms=75
+2026-05-12T08:37:05Z INFO cache infrastructure persisted checkpoint request_id=req-020005 status=200 latency_ms=92
+2026-05-12T08:44:18Z INFO cache infrastructure loaded configuration request_id=req-020006 status=304 latency_ms=109
+2026-05-12T08:51:31Z INFO cache infrastructure rebuilt index request_id=req-020007 status=500 latency_ms=126
+2026-05-12T08:58:44Z INFO cache infrastructure flushed batch request_id=req-020008 status=201 latency_ms=143
+2026-05-12T08:05:57Z INFO cache infrastructure served request request_id=req-020009 status=400 latency_ms=160
+2026-05-12T08:12:10Z INFO cache infrastructure evicted stale entry request_id=req-020010 status=200 latency_ms=177
+2026-05-12T08:19:23Z INFO cache infrastructure renewed lease request_id=req-020011 status=204 latency_ms=194
+2026-05-12T09:26:36Z INFO cache infrastructure processed message request_id=req-020012 status=404 latency_ms=211
+2026-05-12T09:33:49Z INFO cache infrastructure persisted checkpoint request_id=req-020013 status=200 latency_ms=228
+2026-05-12T09:40:02Z INFO cache infrastructure loaded configuration request_id=req-020014 status=304 latency_ms=245
+2026-05-12T09:47:15Z INFO cache infrastructure rebuilt index request_id=req-020015 status=500 latency_ms=262
+2026-05-12T09:54:28Z INFO cache infrastructure flushed batch request_id=req-020016 status=201 latency_ms=279
+2026-05-12T09:01:41Z INFO cache infrastructure served request request_id=req-020017 status=400 latency_ms=296
+2026-05-12T09:08:54Z INFO cache infrastructure evicted stale entry request_id=req-020018 status=200 latency_ms=313
+2026-05-12T09:15:07Z INFO cache infrastructure renewed lease request_id=req-020019 status=204 latency_ms=330
+2026-05-12T09:22:20Z INFO cache infrastructure processed message request_id=req-020020 status=404 latency_ms=347
+2026-05-12T09:29:33Z INFO cache infrastructure persisted checkpoint request_id=req-020021 status=200 latency_ms=364
+2026-05-12T09:36:46Z INFO cache infrastructure loaded configuration request_id=req-020022 status=304 latency_ms=381
+2026-05-12T09:43:59Z INFO cache infrastructure rebuilt index request_id=req-020023 status=500 latency_ms=398
+2026-05-12T10:50:12Z INFO cache infrastructure flushed batch request_id=req-020024 status=201 latency_ms=415
+2026-05-12T10:57:25Z INFO cache infrastructure served request request_id=req-020025 status=400 latency_ms=432
+2026-05-12T10:04:38Z INFO cache infrastructure evicted stale entry request_id=req-020026 status=200 latency_ms=449
+2026-05-12T10:11:51Z INFO cache infrastructure renewed lease request_id=req-020027 status=204 latency_ms=466
+# end of cache infrastructure log segment 2

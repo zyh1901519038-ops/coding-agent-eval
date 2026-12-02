@@ -1,0 +1,21 @@
+{
+  "task_id": "T18",
+  "title": "Batch logger flush on close",
+  "prompt": "batch_logger.py never clears its buffer after flushing, close() drops pending records, and writes after close are accepted. Fix BatchLogger so flush writes each buffered record exactly once in order and clears the buffer, close flushes once and is idempotent, and log/after-close raises RuntimeError.",
+  "category": "multi_file",
+  "difficulty": "easy",
+  "probe_files": [
+    "batch_logger.py",
+    "sink.py",
+    "README.md"
+  ],
+  "clue_files": [
+    "batch_logger.py"
+  ],
+  "clue_tokens": [
+    "BatchLogger"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

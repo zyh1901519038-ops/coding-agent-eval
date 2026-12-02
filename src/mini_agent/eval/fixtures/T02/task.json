@@ -1,0 +1,19 @@
+{
+  "task_id": "T02",
+  "title": "LRU cache insertion order",
+  "prompt": "lru.py implements a fixed-capacity LRU cache. Cache hits do not refresh recency, updating an existing key does not refresh recency, and a zero capacity cache crashes on put(). Repair LRUCache so get() and updates move keys to the most-recently-used end, eviction removes the least recently used key, capacity 0 is a valid no-op cache, and a negative capacity raises ValueError.",
+  "category": "algorithm",
+  "difficulty": "medium",
+  "probe_files": [
+    "lru.py"
+  ],
+  "clue_files": [
+    "lru.py"
+  ],
+  "clue_tokens": [
+    "LRUCache"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}
