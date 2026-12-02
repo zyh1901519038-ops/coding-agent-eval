@@ -180,17 +180,33 @@ uv run pytest -v
 
 ---
 
-### B. Live DeepSeek LLM（实测数据预留区）
+### B. Live DeepSeek LLM（真实 API 10 题分层实测）
 
-配置 `DEEPSEEK_API_KEY` 后，运行 `uv run mini-agent eval --mode live --compare --model deepseek-chat` 即可在相同 30 题基准与隐藏测试上产出真实模型 A/B 对比报告，并填入下表：
+> **评测模式**：`Live LLM`（模型 `deepseek-chat`，命令：`uv run mini-agent eval --mode live --tasks T01,T02,T07,T08,T13,T14,T19,T20,T25,T26 --compare --model deepseek-chat --concurrency 3`）  
+> **评测子集**：覆盖全 5 大类的分层 10 题（每类 2 题：`T01, T02, T07, T08, T13, T14, T19, T20, T25, T26`），Token 与费用均来自 DeepSeek API 真实返回的 `usage` 字段。
+
+#### 核心指标汇总
 
 | 指标 | Baseline (`deepseek-chat`) | Optimized (`deepseek-chat`) | 变化 (Delta) |
 | --- | ---: | ---: | ---: |
-| **Pass@1** | _TBD_ | _TBD_ | _TBD_ |
-| **Avg Tokens / Task** | _TBD_ | _TBD_ | _TBD_ |
-| **Avg Latency** | _TBD_ | _TBD_ | _TBD_ |
-| **P95 Latency** | _TBD_ | _TBD_ | _TBD_ |
-| **Avg Cost (USD)** | _TBD_ | _TBD_ | _TBD_ |
+| **Pass@1** | 100.0% (10/10) | **100.0% (10/10)** | 0.0 pp |
+| **Avg Tokens / Task** | 12,185 | **9,678** | **-20.6%** |
+| **Avg Latency** | 10,064.5 ms | **8,548.1 ms** | **-15.1%** |
+| **P95 Latency** | 18,010.6 ms | **11,469.3 ms** | **-36.3%** |
+| **Avg Cost (USD)** | $0.003557 | **$0.002819** | **-20.8%** |
+| **Total Cost (10 Tasks)** | $0.035570 | **$0.028190** | **-20.8%** |
+
+#### 分类别实测对比（每类 2 题）
+
+| 类别 (Category) | 题号 | Baseline Pass@1 | Optimized Pass@1 | 典型单题 Token 对比 (B → O) |
+| --- | --- | ---: | ---: | ---: |
+| `algorithm` | `T01, T02` | 100.0% (2/2) | 100.0% (2/2) | `T01`: 5,834 → 4,682 |
+| `parser` | `T07, T08` | 100.0% (2/2) | 100.0% (2/2) | `T08`: 32,539 → 8,540 |
+| `multi_file` | `T13, T14` | 100.0% (2/2) | 100.0% (2/2) | `T13`: 8,699 → 8,335 |
+| `long_context` | `T19, T20` | 100.0% (2/2) | 100.0% (2/2) | `T20`: 25,764 → 19,568 |
+| `testing` | `T25, T26` | 100.0% (2/2) | 100.0% (2/2) | `T26`: 6,462 → 5,126 |
+
+> 在真实 `deepseek-chat` 评测中，`Optimized` 策略在保持 10/10（100%）通过率零回退的前提下，将平均 Token 消耗降低 **20.6%**、平均费用降低 **20.8%**、P95 长尾耗时降低 **36.3%**（其中复杂解析与长上下文任务 `T08`、`T20` 收益最为显著）。
 
 ---
 

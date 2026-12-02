@@ -446,7 +446,8 @@ class OptimizedContextStrategy:
             nonlocal folded_count
             compacted = list(head)
             folded_count = 0
-            keep_full = 0 if fold_all else min(2, len(units))
+            # Never fold the newest interaction unit so the LLM always sees its latest tool output.
+            keep_full = min(1, len(units)) if fold_all else min(2, len(units))
             cutoff = len(units) - keep_full
             for index, unit in enumerate(units):
                 for message in unit:

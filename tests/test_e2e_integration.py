@@ -311,3 +311,50 @@ def test_cli_run_with_task_flag_demo_and_mcp_server_roundtrip(
         assert "greet" in outline["content"][0]["text"]
     finally:
         client.close()
+
+
+def test_eval_optimized_context_preserves_newest_tool_output_under_tight_budget() -> None:
+    """Regression: OptimizedContextStrategy must never fold the newest tool output."""
+    from mini_agent.eval.runner import OptimizedContextStrategy as EvalOptimizedStrategy
+    from mini_agent.schemas import WorkingMemory
+
+    strategy = EvalOptimizedStrategy()
+    old_body = "[read_file] old.py\n" + "x = 1\n" * 200
+    latest_body = "[read_file] router.py\ndef route_match():\n    return 'EXACT_LATEST_BODY'\n"
+    messages = [
+        {"role": "system", "content": "system prompt"},
+        {"role": "user", "content": "fix router.py"},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {
+                    "id": "c1",
+                    "type": "function",
+                    "function": {"name": "read_file", "arguments": "{}"},
+                }
+            ],
+        },
+        {"role": "tool", "tool_call_id": "c1", "name": "read_file", "content": old_body},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {
+                    "id": "c2",
+                    "type": "function",
+                    "function": {"name": "read_file", "arguments": "{}"},
+                }
+            ],
+        },
+        {
+            "role": "tool",
+            "tool_call_id": "c2",
+            "name": "read_file",
+            "content": latest_body,
+        },
+    ]
+    bundle = strategy.build(messages, WorkingMemory(), token_budget=180)
+    tool_contents = [m["content"] for m in bundle.messages if m.get("role") == "tool"]
+    assert any("EXACT_LATEST_BODY" in content for content in tool_contents)
+
