@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 COPY --from=ghcr.io/astral-sh/uv:0.12.18 /uv /bin/uv
 
-RUN useradd -m -u 1000 user && mkdir /app && chown user:user /app
+RUN useradd -m -u 1000 user && mkdir -p /app/demo_data && chown -R user:user /app
 WORKDIR /app
 ENV HOME=/home/user \
     PATH="/app/.venv/bin:$PATH" \
@@ -11,7 +11,7 @@ ENV HOME=/home/user \
 
 COPY --chown=user:user pyproject.toml uv.lock README.md ./
 COPY --chown=user:user src/ src/
-COPY --chmod=0444 demo_data/mini_agent_demo.db demo_data/mini_agent_demo.db
+COPY --chown=user:user demo_data/mini_agent_demo.db demo_data/mini_agent_demo.db
 
 USER user
 RUN uv sync --locked --no-dev
