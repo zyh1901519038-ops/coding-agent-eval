@@ -256,6 +256,16 @@ class DiffManager:
                 _publish(path, original.content, original.mode)
             del self._originals[name]
 
+    def register_snapshot(
+        self, rel_path: str, original_content: bytes | None, mode: int | None = None
+    ) -> str:
+        """Seed a pre-change snapshot (e.g. from persisted FileDiff records) for rollback."""
+        with self._lock:
+            path = workspace_path(self.root, rel_path)
+            name = path.relative_to(self.root).as_posix()
+            self._originals[name] = Snapshot(original_content, mode)
+            return name
+
     def rollback_all(self) -> None:
         with self._lock:
             for name in reversed(list(self._originals)):

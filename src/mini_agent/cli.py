@@ -93,10 +93,15 @@ def _format_cli_event(event: RunEvent) -> str:
             f"{payload.get('completion_tokens', 0)}out {snippet}"
         )
     if event.event_type == "diff_updated":
-        return (
-            f"[diff] {payload.get('file_count', 0)} file(s), "
-            f"+{payload.get('additions', 0)}/-{payload.get('deletions', 0)}"
-        )
+        files = payload.get("files") or []
+        file_count = payload.get("file_count", payload.get("count", len(files)))
+        additions = payload.get("additions")
+        deletions = payload.get("deletions")
+        if additions is None:
+            additions = sum(f.get("additions", 0) for f in files if isinstance(f, dict))
+        if deletions is None:
+            deletions = sum(f.get("deletions", 0) for f in files if isinstance(f, dict))
+        return f"[diff] {file_count} file(s), +{additions}/-{deletions}"
     if event.event_type == "run_finished":
         return (
             f"[done] status={payload.get('status')} turns={payload.get('total_turns', 0)} "
@@ -107,6 +112,11 @@ def _format_cli_event(event: RunEvent) -> str:
 
 def _cmd_run(args: argparse.Namespace) -> int:
     from mini_agent.web.app import CreateRunRequest, default_run_executor, load_default_store
+
+    task_text = (args.task_flag or args.task or "").strip()
+    if not task_text:
+        print("Error: task prompt is required (pass positional task or --task).", file=sys.stderr)
+        return 1
 
     workspace = Path(args.workspace).expanduser().resolve()
     if not workspace.exists() or not workspace.is_dir():
@@ -133,7 +143,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         sandbox_mode = f"{sandbox_mode}-mock"
 
     run = RunRecord(
-        task=args.task,
+        task=task_text,
         workspace=workspace,
         strategy=args.strategy,
         model=resolved_model,
@@ -143,7 +153,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
     store.create_run(run)
 
     req = CreateRunRequest(
-        task=args.task,
+        task=task_text,
         workspace=str(workspace),
         strategy=args.strategy,
         mode=args.mode,
@@ -169,6 +179,13 @@ def _cmd_run(args: argparse.Namespace) -> int:
 
 
 def _cmd_demo(args: argparse.Namespace) -> int:
+    from mini_agent.context.baseline import BaselineContextStrategy
+    from mini_agent.context.optimized import OptimizedContextStrategy
+    from mini_agent.core.loop import AgentRunner
+    from mini_agent.llm.mock import ScriptedMockLLM
+    from mini_agent.sandbox.native import NativeSandbox
+    from mini_agent.tools.builtins import ToolRegistry
+    from mini_agent.tools.diff_manager import DiffManager
     from mini_agent.web.app import (
         CreateRunRequest,
         EvalRunTriggerRequest,
@@ -180,35 +197,106 @@ def _cmd_demo(args: argparse.Namespace) -> int:
 
     settings = _build_settings(db_path=args.db)
     store = load_default_store(settings)
-    workspace = Path(args.workspace).expanduser().resolve()
-    if not workspace.exists() or not workspace.is_dir():
-        workspace = Path.cwd().resolve()
-
-    run = RunRecord(
-        task="Demo: inspect workspace structure and verify optimized context compaction",
-        workspace=workspace,
-        strategy=args.strategy,
-        model="mock",
-        sandbox_mode="native-mock",
-        status="running",
-    )
-    store.create_run(run)
-    req = CreateRunRequest(
-        task=run.task,
-        workspace=str(workspace),
-        strategy=args.strategy,
-        mode="mock",
-        model="mock",
-    )
 
     print("Running offline B1 demo...", flush=True)
-    default_run_executor(
-        run,
-        req,
-        lambda ev: print(" ", _format_cli_event(ev), flush=True),
-        store,
-        settings,
-    )
+    if args.workspace is None:
+        demo_dir = Path(tempfile.mkdtemp(prefix="mini_agent_demo_"))
+        (demo_dir / "demo_calc.py").write_text(
+            "def add(a: int, b: int) -> int:\n"
+            "    # Buggy implementation for offline demo\n"
+            "    return a - b\n",
+            encoding="utf-8",
+        )
+        sandbox = NativeSandbox(policy=settings.sandbox_policy, workspace_root=demo_dir)
+        diff_manager = DiffManager(demo_dir)
+        registry = ToolRegistry(
+            workspace_root=demo_dir,
+            sandbox=sandbox,
+            diff_manager=diff_manager,
+        )
+        strategy_obj = (
+            OptimizedContextStrategy()
+            if args.strategy == "optimized"
+            else BaselineContextStrategy()
+        )
+        script = [
+            {
+                "think": "Inspect demo workspace files.",
+                "tool": "list_files",
+                "args": {"dir": "."},
+            },
+            {
+                "think": "Read demo_calc.py to locate the arithmetic bug.",
+                "tool": "read_file",
+                "args": {"path": "demo_calc.py"},
+            },
+            {
+                "think": "Fix add() so it returns a + b instead of a - b.",
+                "tool": "replace_in_file",
+                "args": {
+                    "path": "demo_calc.py",
+                    "old": "    # Buggy implementation for offline demo\n    return a - b",
+                    "new": "    # Fixed implementation\n    return a + b",
+                },
+            },
+            {
+                "think": "Inspect unified diff to confirm minimal patch.",
+                "tool": "git_diff",
+                "args": {},
+            },
+            {
+                "final": "Fixed add(a, b) in demo_calc.py to return a + b and recorded diff.",
+            },
+        ]
+        runner = AgentRunner(
+            llm=ScriptedMockLLM(script, model="mock"),
+            tools=registry,
+            context_strategy=strategy_obj,
+            trace_store=store,
+            on_event=lambda ev: print(" ", _format_cli_event(ev), flush=True),
+            diff_collector=diff_manager.get_diffs,
+            settings=settings,
+            model_name="mock",
+            sandbox_mode="native-mock",
+        )
+        detail = runner.run(
+            task="Demo: fix arithmetic bug in demo_calc.py and verify unified diff",
+            workspace=demo_dir,
+        )
+    else:
+        workspace = Path(args.workspace).expanduser().resolve()
+        if not workspace.exists() or not workspace.is_dir():
+            workspace = Path.cwd().resolve()
+
+        run = RunRecord(
+            task="Demo: inspect workspace structure and verify optimized context compaction",
+            workspace=workspace,
+            strategy=args.strategy,
+            model="mock",
+            sandbox_mode="native-mock",
+            status="running",
+        )
+        store.create_run(run)
+        req = CreateRunRequest(
+            task=run.task,
+            workspace=str(workspace),
+            strategy=args.strategy,
+            mode="mock",
+            model="mock",
+        )
+        default_run_executor(
+            run,
+            req,
+            lambda ev: print(" ", _format_cli_event(ev), flush=True),
+            store,
+            settings,
+        )
+        detail = store.get_run_detail(run.run_id)
+
+    if detail.diffs:
+        print("\nUnified Diff:", flush=True)
+        for diff in detail.diffs:
+            print(diff.unified_diff.rstrip(), flush=True)
 
     if args.with_eval:
         print("\nSeeding offline mock A/B eval comparison...", flush=True)
@@ -223,7 +311,6 @@ def _cmd_demo(args: argparse.Namespace) -> int:
             flush=True,
         )
 
-    detail = store.get_run_detail(run.run_id)
     print(f"\nDemo run completed: {detail.run.run_id} ({detail.run.total_tokens} tokens)")
 
     if args.serve:
@@ -242,7 +329,8 @@ def _cmd_demo(args: argparse.Namespace) -> int:
 
 
 def _cmd_eval(args: argparse.Namespace) -> int:
-    from mini_agent.web.app import EvalRunTriggerRequest, default_eval_executor, load_default_store
+    from mini_agent.eval.runner import EvalRunner
+    from mini_agent.web.app import load_default_store
 
     settings = _build_settings(db_path=args.db, reports_dir=args.reports_dir, model=args.model)
     if args.mode == "live" and settings.api_key is None:
@@ -256,103 +344,48 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     store = load_default_store(settings)
     model_name = args.model or ("mock" if args.mode == "mock" else settings.model)
 
-    # Prefer Pkg 3 EvalRunner + EvalReporter when available; fall back cleanly in mock mode.
-    try:
-        runner_mod = importlib.import_module("mini_agent.eval.runner")
-        eval_runner_cls = getattr(runner_mod, "EvalRunner")
-    except (ImportError, AttributeError):
-        eval_runner_cls = None
-
-    if eval_runner_cls is not None:
-        sig = inspect.signature(eval_runner_cls)
-        init_kwargs: dict[str, Any] = {}
-        if "store" in sig.parameters:
-            init_kwargs["store"] = store
-        elif "trace_store" in sig.parameters:
-            init_kwargs["trace_store"] = store
-        if "settings" in sig.parameters:
-            init_kwargs["settings"] = settings
-
-        runner = eval_runner_cls(**init_kwargs)
-        if args.compare:
-            base_cfg = EvalConfig(
-                mode=args.mode,
-                model=model_name,
-                strategy="baseline",
-                task_ids=task_ids,
-                concurrency=args.concurrency,
-                resume_eval_run_id=args.resume,
-            )
-            opt_cfg = EvalConfig(
-                mode=args.mode,
-                model=model_name,
-                strategy="optimized",
-                task_ids=task_ids,
-                concurrency=args.concurrency,
-            )
-            if hasattr(runner, "run_compare"):
-                comparison = runner.run_compare(base_cfg, opt_cfg)
-                b_rec = comparison.baseline.eval_run
-                c_rec = comparison.candidate.eval_run
-            else:
-                base_detail = runner.run(base_cfg)
-                opt_detail = runner.run(opt_cfg)
-                b_rec = getattr(base_detail, "eval_run", base_detail)
-                c_rec = getattr(opt_detail, "eval_run", opt_detail)
-            print(
-                f"Baseline ({b_rec.eval_run_id}): Pass@1={b_rec.pass_rate * 100:.1f}% "
-                f"AvgTokens={b_rec.avg_tokens:.0f} P95={b_rec.p95_latency_ms:.1f}ms"
-            )
-            print(
-                f"Optimized ({c_rec.eval_run_id}): Pass@1={c_rec.pass_rate * 100:.1f}% "
-                f"AvgTokens={c_rec.avg_tokens:.0f} P95={c_rec.p95_latency_ms:.1f}ms"
-            )
-            return 0
-
-        cfg = EvalConfig(
-            mode=args.mode,
-            model=model_name,
-            strategy=args.strategy,
-            task_ids=task_ids,
-            concurrency=args.concurrency,
-            resume_eval_run_id=args.resume,
-        )
-        detail = runner.run(cfg)
-        rec = getattr(detail, "eval_run", detail)
-        print(
-            f"Eval ({rec.eval_run_id}) [{rec.strategy}/{rec.mode}]: "
-            f"Pass@1={rec.pass_rate * 100:.1f}% ({rec.passed_count}/{rec.task_count}) "
-            f"AvgTokens={rec.avg_tokens:.0f} P95={rec.p95_latency_ms:.1f}ms"
-        )
-        return 0
-
-    if args.mode == "live":
-        print(
-            "Error: Pkg 3 EvalRunner (mini_agent.eval.runner) is not available for live eval.",
-            file=sys.stderr,
-        )
-        return 1
-
-    # Offline mock fallback when running Pkg 4 standalone
-    req = EvalRunTriggerRequest(
-        mode="mock",
-        compare=args.compare,
-        strategy=args.strategy,
+    cfg = EvalConfig(
+        mode=args.mode,
         model=model_name,
+        strategy=args.strategy,
         task_ids=task_ids,
         concurrency=args.concurrency,
-        wait=True,
+        resume_eval_run_id=args.resume,
     )
-    outcome = default_eval_executor(req, store, settings)
-    print(outcome.get("message", "Completed offline mock eval."))
-    for eval_id in outcome.get("eval_run_ids", []):
-        detail = store.get_eval_detail(eval_id)
-        rec = detail.eval_run
+    runner = EvalRunner(
+        config=cfg,
+        reports_dir=settings.reports_dir,
+        trace_store=store,
+        model=model_name,
+    )
+
+    if args.compare:
+        comparison = runner.run_comparison(generate_report=True)
+        b_rec = comparison.baseline.eval_run
+        c_rec = comparison.candidate.eval_run
         print(
-            f"  [{rec.strategy}] {rec.eval_run_id}: Pass@1={rec.pass_rate * 100:.1f}% "
-            f"({rec.passed_count}/{rec.task_count}) AvgTokens={rec.avg_tokens:.0f} "
-            f"P95={rec.p95_latency_ms:.1f}ms"
+            f"[baseline] ({b_rec.eval_run_id}): Pass@1={b_rec.pass_rate * 100:.1f}% "
+            f"({b_rec.passed_count}/{b_rec.task_count}) "
+            f"AvgTokens={b_rec.avg_tokens:.0f} P95={b_rec.p95_latency_ms:.1f}ms"
         )
+        print(
+            f"[optimized] ({c_rec.eval_run_id}): Pass@1={c_rec.pass_rate * 100:.1f}% "
+            f"({c_rec.passed_count}/{c_rec.task_count}) "
+            f"AvgTokens={c_rec.avg_tokens:.0f} P95={c_rec.p95_latency_ms:.1f}ms"
+        )
+        if c_rec.report_md_path:
+            print(f"Report MD:   {c_rec.report_md_path}")
+        if c_rec.report_html_path:
+            print(f"Report HTML: {c_rec.report_html_path}")
+        return 0
+
+    detail = runner.run()
+    rec = detail.eval_run
+    print(
+        f"Eval ({rec.eval_run_id}) [{rec.strategy}/{rec.mode}]: "
+        f"Pass@1={rec.pass_rate * 100:.1f}% ({rec.passed_count}/{rec.task_count}) "
+        f"AvgTokens={rec.avg_tokens:.0f} P95={rec.p95_latency_ms:.1f}ms"
+    )
     return 0
 
 
@@ -462,7 +495,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     # run
     p_run = subparsers.add_parser("run", help="Run the coding agent on a task")
-    p_run.add_argument("task", help="Task prompt for the coding agent")
+    p_run.add_argument(
+        "task",
+        nargs="?",
+        default=None,
+        help="Task prompt for the coding agent (or pass --task)",
+    )
+    p_run.add_argument(
+        "-t",
+        "--task",
+        dest="task_flag",
+        default=None,
+        help="Task prompt for the coding agent",
+    )
     p_run.add_argument("-w", "--workspace", default=".", help="Workspace directory (default: .)")
     p_run.add_argument(
         "-s",
@@ -487,7 +532,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     # demo
     p_demo = subparsers.add_parser("demo", help="Run a zero-cost offline demonstration")
-    p_demo.add_argument("-w", "--workspace", default=".", help="Workspace directory (default: .)")
+    p_demo.add_argument(
+        "-w",
+        "--workspace",
+        default=None,
+        help="Workspace directory (default: temporary self-contained demo workspace)",
+    )
     p_demo.add_argument(
         "-s",
         "--strategy",

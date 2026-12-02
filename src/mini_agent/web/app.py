@@ -614,19 +614,23 @@ def default_rollback_handler(detail: RunDetail, file_path: str | None) -> dict[s
             )
             selected.append((diff, norm_diff, resolved_target))
 
+    from mini_agent.tools.diff_manager import DiffManager
+
+    diff_manager = DiffManager(workspace)
     rolled_back: list[str] = []
     missing: list[str] = []
     for diff, norm_path, target in selected:
         if diff.change_type == "added":
             if target.exists():
-                target.unlink()
+                diff_manager.register_snapshot(norm_path, None)
+                diff_manager.rollback_file(norm_path)
                 rolled_back.append(norm_path)
             else:
                 missing.append(norm_path)
         else:
             assert diff.original_content is not None
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(diff.original_content)
+            diff_manager.register_snapshot(norm_path, diff.original_content)
+            diff_manager.rollback_file(norm_path)
             rolled_back.append(norm_path)
 
     return {
@@ -638,6 +642,73 @@ def default_rollback_handler(detail: RunDetail, file_path: str | None) -> dict[s
     }
 
 
+def _find_sample_workspace_file(workspace: Path) -> str | None:
+    """Return the first small text/code file in workspace for offline mock inspection."""
+    if not workspace.exists() or not workspace.is_dir():
+        return None
+    for root, dirs, files in os.walk(workspace):
+        dirs[:] = [
+            d
+            for d in sorted(dirs)
+            if d not in {".git", ".venv", "__pycache__", "node_modules", ".pytest_cache"}
+        ]
+        for name in sorted(files):
+            candidate = Path(root, name)
+            try:
+                if candidate.stat().st_size <= 100_000:
+                    return candidate.relative_to(workspace).as_posix()
+            except OSError:
+                continue
+    return None
+
+
+def _build_offline_mock_script(
+    workspace: Path, task: str, strategy: StrategyName
+) -> list[dict[str, Any]]:
+    """Build a deterministic multi-turn script that invokes real ToolRegistry tools."""
+    sample_file = _find_sample_workspace_file(workspace)
+    steps: list[dict[str, Any]] = [
+        {
+            "think": f"Step 1: list workspace files for task: {task[:80]}",
+            "tool": "list_files",
+            "args": {"dir": "."},
+        }
+    ]
+    if sample_file is not None:
+        steps.append(
+            {
+                "think": f"Step 2: read representative workspace file {sample_file}.",
+                "tool": "read_file",
+                "args": {"path": sample_file, "start_line": 1, "end_line": 80},
+            }
+        )
+    else:
+        steps.append(
+            {
+                "think": "Step 2: search workspace for source symbols.",
+                "tool": "search_code",
+                "args": {"pattern": "def|class"},
+            }
+        )
+    steps.append(
+        {
+            "think": "Step 3: check workspace diff status before summarizing findings.",
+            "tool": "git_diff",
+            "args": {},
+        }
+    )
+    target_desc = sample_file or "(empty workspace)"
+    steps.append(
+        {
+            "final": (
+                f"[Offline Mock {strategy}] Inspected workspace via ToolRegistry "
+                f"(entry: {target_desc}) for task: {task}"
+            )
+        }
+    )
+    return steps
+
+
 def _try_execute_with_real_runner(
     run: RunRecord,
     req: CreateRunRequest,
@@ -645,132 +716,79 @@ def _try_execute_with_real_runner(
     store: TraceStoreProtocol,
     settings: Settings,
 ) -> bool:
-    """Try delegating execution to Pkg 1/2 AgentRunner via lazy imports.
+    """Delegate execution to real Pkg 1/2 Sandbox, ToolRegistry, DiffManager, and AgentRunner."""
+    from mini_agent.context.baseline import BaselineContextStrategy
+    from mini_agent.context.optimized import OptimizedContextStrategy
+    from mini_agent.core.loop import AgentRunner
+    from mini_agent.llm.mock import ScriptedMockLLM
+    from mini_agent.llm.openai_compat import OpenAICompatLLM
+    from mini_agent.mcp.client import MCPManager
+    from mini_agent.sandbox.native import NativeSandbox
+    from mini_agent.tools.builtins import ToolRegistry
+    from mini_agent.tools.diff_manager import DiffManager
 
-    Returns True if Pkg 1/2 executed the run, False if those modules are not installed yet.
-    """
-    try:
-        loop_mod = importlib.import_module("mini_agent.core.loop")
-        agent_runner_cls = getattr(loop_mod, "AgentRunner")
-    except (ImportError, AttributeError):
-        return False
-
-    try:
-        tools_mod = importlib.import_module("mini_agent.tools")
-        sandbox_mod = importlib.import_module("mini_agent.sandbox")
-        llm_mod = importlib.import_module("mini_agent.llm")
-        context_mod = importlib.import_module("mini_agent.context")
-    except ImportError:
-        return False
-
-    # Construct components defensively according to Pkg 1/2 public exports.
-    llm_client: Any = None
+    llm_client: Any
     if req.mode == "mock":
-        mock_cls = getattr(llm_mod, "ScriptedMockLLM", None)
-        if mock_cls is None:
-            try:
-                mock_cls = getattr(
-                    importlib.import_module("mini_agent.llm.mock"), "ScriptedMockLLM"
-                )
-            except (ImportError, AttributeError):
-                return False
-        llm_client = mock_cls()
+        script = _build_offline_mock_script(run.workspace, req.task, req.strategy)
+        llm_client = ScriptedMockLLM(script, model=run.model)
     else:
-        compat_cls = getattr(llm_mod, "OpenAICompatLLM", None)
-        if compat_cls is None:
-            try:
-                compat_cls = getattr(
-                    importlib.import_module("mini_agent.llm.openai_compat"), "OpenAICompatLLM"
-                )
-            except (ImportError, AttributeError):
-                return False
-        api_key = settings.api_key.get_secret_value() if settings.api_key else ""
-        llm_client = compat_cls(
-            api_key=api_key,
-            base_url=settings.base_url,
+        llm_client = OpenAICompatLLM(
+            settings=settings,
             model=run.model,
         )
 
-    strategy_mod_name = (
-        "mini_agent.context.optimized"
-        if req.strategy == "optimized"
-        else "mini_agent.context.baseline"
+    strategy: Any = (
+        OptimizedContextStrategy() if req.strategy == "optimized" else BaselineContextStrategy()
     )
-    strategy_cls_name = (
-        "OptimizedContextStrategy" if req.strategy == "optimized" else "BaselineContextStrategy"
+    sandbox = NativeSandbox(policy=settings.sandbox_policy, workspace_root=run.workspace)
+    diff_manager = DiffManager(run.workspace)
+    registry = ToolRegistry(
+        workspace_root=run.workspace,
+        sandbox=sandbox,
+        diff_manager=diff_manager,
     )
-    strategy_cls = getattr(context_mod, strategy_cls_name, None)
-    if strategy_cls is None:
+
+    mcp_manager: MCPManager | None = None
+    if req.mode == "live":
         try:
-            strategy_cls = getattr(importlib.import_module(strategy_mod_name), strategy_cls_name)
-        except (ImportError, AttributeError):
-            return False
-    strategy = strategy_cls()
+            mcp_manager = MCPManager(registry)
+            mcp_manager.add_builtin("ast")
+        except Exception:
+            if mcp_manager is not None:
+                mcp_manager.close()
+            mcp_manager = None
 
-    sandbox_cls = getattr(sandbox_mod, "NativeSandbox", None)
-    if sandbox_cls is None:
-        try:
-            sandbox_cls = getattr(
-                importlib.import_module("mini_agent.sandbox.native"), "NativeSandbox"
-            )
-        except (ImportError, AttributeError):
-            return False
-    sandbox = sandbox_cls(policy=settings.sandbox_policy) if "policy" in inspect.signature(
-        sandbox_cls
-    ).parameters else sandbox_cls()
+    effective_budget = req.token_budget
+    if effective_budget is None:
+        if req.mode == "mock" and req.strategy == "optimized":
+            effective_budget = min(settings.context_token_budget, 420)
+        else:
+            effective_budget = settings.context_token_budget
 
-    registry_factory = getattr(tools_mod, "create_default_registry", None)
-    if registry_factory is None:
-        try:
-            builtins_mod = importlib.import_module("mini_agent.tools.builtins")
-            registry_factory = getattr(builtins_mod, "create_default_registry", None)
-        except ImportError:
-            registry_factory = None
-
-    if registry_factory is None:
-        return False
-
-    reg_sig = inspect.signature(registry_factory)
-    reg_kwargs: dict[str, Any] = {}
-    if "workspace" in reg_sig.parameters:
-        reg_kwargs["workspace"] = run.workspace
-    if "sandbox" in reg_sig.parameters:
-        reg_kwargs["sandbox"] = sandbox
-    tool_provider = registry_factory(**reg_kwargs)
-
-    runner_sig = inspect.signature(agent_runner_cls)
-    runner_kwargs: dict[str, Any] = {}
-    candidates = {
-        "llm": llm_client,
-        "llm_client": llm_client,
-        "tools": tool_provider,
-        "tool_provider": tool_provider,
-        "context_strategy": strategy,
-        "strategy": strategy,
-        "store": store,
-        "trace_store": store,
-        "settings": settings,
-        "on_event": emit,
-        "max_turns": req.max_turns or settings.max_turns,
-        "token_budget": req.token_budget or settings.context_token_budget,
-    }
-    for param_name in runner_sig.parameters:
-        if param_name in candidates:
-            runner_kwargs[param_name] = candidates[param_name]
-
-    runner = agent_runner_cls(**runner_kwargs)
-    run_method = getattr(runner, "run")
-    run_sig = inspect.signature(run_method)
-    call_kwargs: dict[str, Any] = {}
-    if "task" in run_sig.parameters:
-        call_kwargs["task"] = req.task
-    if "workspace" in run_sig.parameters:
-        call_kwargs["workspace"] = run.workspace
-    if "run_id" in run_sig.parameters:
-        call_kwargs["run_id"] = run.run_id
-    if "on_event" in run_sig.parameters:
-        call_kwargs["on_event"] = emit
-    run_method(**call_kwargs)
+    runner = AgentRunner(
+        llm=llm_client,
+        tools=registry,
+        context_strategy=strategy,
+        trace_store=store,
+        on_event=emit,
+        diff_collector=diff_manager.get_diffs,
+        settings=settings,
+        max_turns=req.max_turns or settings.max_turns,
+        token_budget=effective_budget,
+        model_name=run.model,
+        sandbox_mode=run.sandbox_mode,
+    )
+    try:
+        runner.run(
+            task=req.task,
+            workspace=run.workspace,
+            run_id=run.run_id,
+            on_event=emit,
+            create_run_record=False,
+        )
+    finally:
+        if mcp_manager is not None:
+            mcp_manager.close()
     return True
 
 
@@ -1053,75 +1071,52 @@ def _try_run_real_eval(
     store: TraceStoreProtocol,
     settings: Settings,
 ) -> dict[str, Any] | None:
-    """Try running Pkg 3 EvalRunner via lazy import; return None if unavailable."""
-    try:
-        runner_mod = importlib.import_module("mini_agent.eval.runner")
-        eval_runner_cls = getattr(runner_mod, "EvalRunner")
-    except (ImportError, AttributeError):
-        return None
+    """Run Pkg 3 EvalRunner + EvalReporter directly against the active trace store."""
+    from mini_agent.eval.runner import EvalRunner
 
-    sig = inspect.signature(eval_runner_cls)
-    init_kwargs: dict[str, Any] = {}
-    if "store" in sig.parameters:
-        init_kwargs["store"] = store
-    elif "trace_store" in sig.parameters:
-        init_kwargs["trace_store"] = store
-    if "settings" in sig.parameters:
-        init_kwargs["settings"] = settings
-
-    runner = eval_runner_cls(**init_kwargs)
     model_name = req.model or ("mock" if req.mode == "mock" else settings.model)
+    cfg = EvalConfig(
+        mode=req.mode,
+        model=model_name,
+        strategy=req.strategy,
+        task_ids=list(req.task_ids),
+        concurrency=req.concurrency,
+    )
+    runner = EvalRunner(
+        config=cfg,
+        reports_dir=settings.reports_dir,
+        trace_store=store,
+        model=model_name,
+    )
 
-    if req.compare and hasattr(runner, "run_compare"):
-        base_cfg = EvalConfig(
-            mode=req.mode,
-            model=model_name,
-            strategy="baseline",
-            task_ids=list(req.task_ids),
-            concurrency=req.concurrency,
-        )
-        opt_cfg = EvalConfig(
-            mode=req.mode,
-            model=model_name,
-            strategy="optimized",
-            task_ids=list(req.task_ids),
-            concurrency=req.concurrency,
-        )
-        cmp_result = runner.run_compare(base_cfg, opt_cfg)
+    if req.compare:
+        cmp_result = runner.run_comparison(generate_report=True)
         b_id = cmp_result.baseline.eval_run.eval_run_id
         o_id = cmp_result.candidate.eval_run.eval_run_id
         return {
             "baseline_eval_run_id": b_id,
             "optimized_eval_run_id": o_id,
             "eval_run_ids": [b_id, o_id],
+            "report_md_path": (
+                str(cmp_result.candidate.eval_run.report_md_path)
+                if cmp_result.candidate.eval_run.report_md_path
+                else None
+            ),
+            "report_html_path": (
+                str(cmp_result.candidate.eval_run.report_html_path)
+                if cmp_result.candidate.eval_run.report_html_path
+                else None
+            ),
             "message": "Completed EvalRunner A/B comparison.",
         }
 
-    strategies: list[StrategyName] = (
-        ["baseline", "optimized"] if req.compare else [req.strategy]
-    )
-    created: dict[str, str] = {}
-    for strategy in strategies:
-        cfg = EvalConfig(
-            mode=req.mode,
-            model=model_name,
-            strategy=strategy,
-            task_ids=list(req.task_ids),
-            concurrency=req.concurrency,
-        )
-        detail = runner.run(cfg)
-        eval_id = (
-            detail.eval_run.eval_run_id
-            if isinstance(detail, EvalRunDetail)
-            else detail.eval_run_id
-        )
-        created[strategy] = eval_id
-
+    detail = runner.run()
+    eval_id = detail.eval_run.eval_run_id
     return {
-        "baseline_eval_run_id": created.get("baseline"),
-        "optimized_eval_run_id": created.get("optimized"),
-        "eval_run_ids": list(created.values()),
-        "message": "Completed EvalRunner run.",
+        "baseline_eval_run_id": eval_id if req.strategy == "baseline" else None,
+        "optimized_eval_run_id": eval_id if req.strategy == "optimized" else None,
+        "eval_run_ids": [eval_id],
+        "message": f"Completed EvalRunner run ({req.strategy}).",
     }
 
 

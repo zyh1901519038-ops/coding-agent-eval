@@ -235,12 +235,10 @@ class Server:
         return {"jsonrpc": "2.0", "id": message["id"], "result": result}
 
 
-def main() -> None:
+def run_server(workspace: Path) -> None:
     if hasattr(sys.stderr, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--workspace", type=Path, required=True)
-    server = Server(parser.parse_args().workspace)
+    server = Server(workspace)
     source, sink = sys.stdin.buffer, sys.stdout.buffer
     while frame := source.readline(MAX_FRAME + 1):
         request_id = None
@@ -263,6 +261,12 @@ def main() -> None:
             output = encode_message(error_response(request_id, MCPError("internal error", -32603)))
         sink.write(output)
         sink.flush()
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--workspace", type=Path, required=True)
+    run_server(parser.parse_args(argv).workspace)
 
 
 if __name__ == "__main__":

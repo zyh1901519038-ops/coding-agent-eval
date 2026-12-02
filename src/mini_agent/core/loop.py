@@ -221,6 +221,7 @@ class AgentRunner:
         on_event: Callable[[RunEvent], None] | None = None,
         diff_collector: Callable[[], list[FileDiff]] | None = None,
         cancel_check: Callable[[], bool] | None = None,
+        create_run_record: bool = True,
     ) -> RunDetail:
         effective_max_turns = max_turns if max_turns is not None else self.max_turns
         effective_token_budget = token_budget if token_budget is not None else self.token_budget
@@ -250,7 +251,7 @@ class AgentRunner:
             eval_run_id=eval_run_id,
             eval_task_id=eval_task_id,
         )
-        if self.trace_store is not None:
+        if self.trace_store is not None and create_run_record:
             self.trace_store.create_run(run_record)
 
         steps: list[StepRecord] = []

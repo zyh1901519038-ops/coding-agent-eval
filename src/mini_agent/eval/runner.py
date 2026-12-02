@@ -49,6 +49,7 @@ from mini_agent.schemas import (
     EvalRunDetail,
     EvalRunRecord,
     EvalTaskResult,
+    RunRecord,
     StrategyName,
     ToolResult,
     WorkingMemory,
@@ -628,10 +629,10 @@ def _build_live_llm(model: str) -> Any:
             "use --mode mock for a zero-cost offline run"
         )
     try:
-        return OpenAICompatLLM(settings)  # type: ignore[call-arg]
+        return OpenAICompatLLM(settings=settings)
     except TypeError:
         try:
-            return OpenAICompatLLM()  # type: ignore[call-arg]
+            return OpenAICompatLLM()
         except Exception as exc:  # noqa: BLE001 - surface a clear integration error
             raise EvalRunnerError(
                 f"could not construct OpenAICompatLLM for live mode: {exc}; inject runner_factory"
@@ -1052,6 +1053,10 @@ class EvalRunner:
 
                 reporter = EvalReporter(self.reports_dir)
             reporter.generate(comparison)
+            if self.trace_store is not None:
+                self.trace_store.save_eval_run(
+                    comparison.candidate.eval_run, comparison.candidate.results
+                )
         return comparison
 
     def _selected_tasks(self) -> list[TaskCase]:
@@ -1130,12 +1135,39 @@ class EvalRunner:
         if grade.tests_total == 0 and error_summary is None:
             tail = grade.output.splitlines()[-1] if grade.output else "no tests collected"
             error_summary = tail[:500]
+        run_id = outcome.run_id
+        if (
+            run_id is None
+            and self.trace_store is not None
+            and hasattr(self.trace_store, "create_run")
+        ):
+            finished_at = datetime.now(UTC)
+            record = RunRecord(
+                task=f"[{case.task_id}] {case.title}",
+                workspace=case.workspace_dir,
+                strategy=self.config.strategy,
+                model=self.model,
+                sandbox_mode=f"eval-{self.config.mode}",
+                status="completed" if grade.passed else "failed",
+                started_at=finished_at,
+                finished_at=finished_at,
+                duration_ms=duration_ms,
+                total_turns=outcome.turns,
+                prompt_tokens=outcome.prompt_tokens,
+                completion_tokens=outcome.completion_tokens,
+                total_tokens=outcome.total_tokens,
+                estimated_cost_usd=outcome.cost_usd,
+                final_answer=outcome.final_answer or error_summary or "",
+                eval_run_id=eval_run_id,
+                eval_task_id=case.task_id,
+            )
+            run_id = self.trace_store.create_run(record)
         return EvalTaskResult(
             eval_run_id=eval_run_id,
             task_id=case.task_id,
             category=case.category,
             difficulty=case.difficulty,
-            run_id=outcome.run_id,
+            run_id=run_id,
             passed=grade.passed,
             tests_passed=grade.tests_passed,
             tests_total=grade.tests_total,
