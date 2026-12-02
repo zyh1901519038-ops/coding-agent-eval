@@ -8,3 +8,10 @@ demo_workspace/
 .idea/
 .vscode/
 .DS_Store
+data/
+reports/
+*.db
+*.db-wal
+*.db-shm
+.pytest_cache/
+.ruff_cache/
