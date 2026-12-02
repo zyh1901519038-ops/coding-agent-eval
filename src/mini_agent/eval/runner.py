@@ -1399,9 +1399,14 @@ def _remove_tree(path: Path) -> None:
         except OSError:
             pass
 
+    rmtree_kw: dict[str, Any] = (
+        {"onexc": _force_writable}
+        if sys.version_info >= (3, 12)
+        else {"onerror": _force_writable}
+    )
     for _attempt in range(3):
         try:
-            shutil.rmtree(path, onexc=_force_writable)
+            shutil.rmtree(path, **rmtree_kw)
             return
         except FileNotFoundError:
             return

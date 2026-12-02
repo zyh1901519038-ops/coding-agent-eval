@@ -180,13 +180,22 @@ def main() -> None:
     root = Path(options["workspace"])
     sys.path.extend(options["packages"])
     sys.dont_write_bytecode = True
-    install(root, Path(options["temporary"]), options["network"])
-    # Import the installed test runner before exposing the project import path.
+    # Import the installed test runner (and colorama on Windows/Py3.11) before
+    # installing the audit hook and before exposing the untrusted project path.
+    pytest_mod = None
     if command == "pytest":
-        import pytest
+        import pytest as pytest_mod
 
+        if os.name == "nt":
+            try:
+                import colorama  # noqa: F401
+            except ImportError:
+                pass
+    install(root, Path(options["temporary"]), options["network"])
+    if command == "pytest":
+        assert pytest_mod is not None
         sys.path.insert(0, str(Path.cwd()))
-        sys.exit(pytest.main(args))
+        sys.exit(pytest_mod.main(args))
     if command == "unittest":
         sys.path.insert(0, str(Path.cwd()))
         sys.argv = ["unittest", *args]
