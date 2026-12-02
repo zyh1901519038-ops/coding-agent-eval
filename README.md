@@ -1,6 +1,6 @@
 # Mini Coding Agent (B1)
 
-[![CI](https://github.com/zyh1901519038-ops/mini-coding-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/zyh1901519038-ops/mini-coding-agent/actions/workflows/ci.yml)
+[![CI](https://github.com/zyh1901519038-ops/coding-agent-eval/actions/workflows/ci.yml/badge.svg)](https://github.com/zyh1901519038-ops/coding-agent-eval/actions/workflows/ci.yml)
 
 一个面向工程落地的本地 Coding Agent 系统，完整覆盖 **受控沙箱执行、内置工具与 Diff 安全回滚、零依赖 stdio MCP 代码智能、原子分组双上下文优化策略、SQLite WAL 全链路 Trace、30 题双模式 Eval A/B 评测** 以及 **零构建 FastAPI + SSE 本地 Web 控制台**。
 
