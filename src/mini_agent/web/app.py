@@ -679,7 +679,7 @@ def _build_offline_mock_script(
             {
                 "think": f"Step 2: read representative workspace file {sample_file}.",
                 "tool": "read_file",
-                "args": {"path": sample_file, "start_line": 1, "end_line": 80},
+                "args": {"path": sample_file, "start": 1, "end": 80},
             }
         )
     else:

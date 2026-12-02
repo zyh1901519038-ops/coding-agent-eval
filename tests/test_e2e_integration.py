@@ -240,9 +240,18 @@ def test_eval_runner_to_sqlite_and_web_api_consistency(tmp_path: Path) -> None:
     assert cmp_data["candidate"]["eval_run"]["eval_run_id"] == o_id
     assert cmp_data["summary_deltas"]["token_savings_pct"] > 0
 
-    # /api/runs/{id}/export
+    # /api/runs/{id} must contain persisted steps, diffs, waterfall, and turn_tokens
     sample_run_id = comparison.candidate.results[0].run_id
     assert sample_run_id is not None
+    run_detail_resp = client.get(f"/api/runs/{sample_run_id}")
+    assert run_detail_resp.status_code == 200
+    run_detail = run_detail_resp.json()
+    assert len(run_detail["steps"]) >= 3
+    assert len(run_detail["diffs"]) >= 1
+    assert len(run_detail["metrics"]["waterfall"]) >= 3
+    assert len(run_detail["metrics"]["turns"]) >= 1
+
+    # /api/runs/{id}/export
     export_resp = client.get(f"/api/runs/{sample_run_id}/export")
     assert export_resp.status_code == 200
     lines = [ln for ln in export_resp.text.splitlines() if ln.strip()]
@@ -284,7 +293,8 @@ def test_cli_run_with_task_flag_demo_and_mcp_server_roundtrip(
     payload = json.loads(capsys.readouterr().out)
     assert payload["run"]["status"] == "completed"
     assert payload["run"]["strategy"] == "optimized"
-    assert any(s["tool_name"] == "list_files" for s in payload["steps"])
+    assert any(s["tool_name"] == "list_files" and s["ok"] for s in payload["steps"])
+    assert any(s["tool_name"] == "read_file" and s["ok"] for s in payload["steps"])
 
     # Demo without --workspace runs self-contained patch + prints unified diff
     assert cli_main(["demo", "--db", str(db_path)]) == 0

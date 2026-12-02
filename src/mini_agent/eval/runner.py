@@ -15,6 +15,7 @@ grading path so their comparison is apples-to-apples.
 
 from __future__ import annotations
 
+import difflib
 import json
 import os
 import re
@@ -49,7 +50,9 @@ from mini_agent.schemas import (
     EvalRunDetail,
     EvalRunRecord,
     EvalTaskResult,
+    FileDiff,
     RunRecord,
+    StepRecord,
     StrategyName,
     ToolResult,
     WorkingMemory,
@@ -130,6 +133,8 @@ class EvalTaskOutcome:
     final_answer: str = ""
     run_id: str | None = None
     error_summary: str | None = None
+    steps: list[StepRecord] = field(default_factory=list)
+    diffs: list[FileDiff] = field(default_factory=list)
 
 
 TOOL_SCHEMAS: list[dict[str, Any]] = [
@@ -205,6 +210,7 @@ class LocalToolExecutor:
     def __init__(self, workspace: Path) -> None:
         self.workspace = workspace.resolve()
         self.written_files: list[str] = []
+        self._originals: dict[str, bytes | None] = {}
         self.test_runs = 0
         self._call_count = 0
 
@@ -265,13 +271,56 @@ class LocalToolExecutor:
 
     def _write_file(self, relative_path: str, content: str) -> str:
         target = self._resolve(relative_path)
+        normalized_path = Path(relative_path).as_posix()
+        if normalized_path not in self._originals:
+            self._originals[normalized_path] = target.read_bytes() if target.is_file() else None
         target.parent.mkdir(parents=True, exist_ok=True)
         normalized = content.replace("\r\n", "\n")
         target.write_text(normalized, encoding="utf-8", newline="\n")
-        normalized_path = Path(relative_path).as_posix()
         if normalized_path not in self.written_files:
             self.written_files.append(normalized_path)
         return f"[write_file] {normalized_path}\nWrote {len(normalized.encode('utf-8'))} bytes."
+
+    def get_diffs(self) -> list[FileDiff]:
+        """Compute unified diffs for all files modified during this local runtime session."""
+        diffs: list[FileDiff] = []
+        for rel_path, original in sorted(self._originals.items()):
+            target = self._resolve(rel_path)
+            current = target.read_bytes() if target.is_file() else None
+            if original == current:
+                continue
+            old_text = original.decode("utf-8", errors="replace") if original is not None else ""
+            new_text = current.decode("utf-8", errors="replace") if current is not None else ""
+            before = "/dev/null" if original is None else f"a/{rel_path}"
+            after = "/dev/null" if current is None else f"b/{rel_path}"
+            lines = list(
+                difflib.unified_diff(
+                    old_text.splitlines(keepends=True),
+                    new_text.splitlines(keepends=True),
+                    fromfile=before,
+                    tofile=after,
+                )
+            )
+            additions = sum(1 for ln in lines[2:] if ln.startswith("+"))
+            deletions = sum(1 for ln in lines[2:] if ln.startswith("-"))
+            if original is None:
+                change_type = "added"
+            elif current is None:
+                change_type = "deleted"
+            else:
+                change_type = "modified"
+            diffs.append(
+                FileDiff(
+                    file_path=rel_path,
+                    change_type=change_type,  # type: ignore[arg-type]
+                    additions=additions,
+                    deletions=deletions,
+                    unified_diff="".join(lines),
+                    original_content=original,
+                    new_content=current,
+                )
+            )
+        return diffs
 
     def _run_tests(self) -> str:
         self.test_runs += 1
@@ -527,8 +576,27 @@ class LocalAgentRuntime:
         final_answer = ""
         try:
             for turn in range(1, self.request.max_turns + 1):
+                compact_t0 = time.perf_counter()
                 bundle = strategy.build(messages, memory, self.request.token_budget)
+                compact_ms = (time.perf_counter() - compact_t0) * 1000.0
+                if bundle.metrics.saved_tokens > 0 or bundle.metrics.folded_count > 0:
+                    outcome.steps.append(
+                        StepRecord(
+                            run_id="pending",
+                            turn=turn,
+                            step_type="context_compact",
+                            thought="Compacted context observations and pinned working memory.",
+                            latency_ms=round(compact_ms, 2),
+                            context_raw_tokens=bundle.metrics.raw_tokens,
+                            context_sent_tokens=bundle.metrics.sent_tokens,
+                            context_saved_tokens=bundle.metrics.saved_tokens,
+                            context_folded_count=bundle.metrics.folded_count,
+                            context_summarized_turns=bundle.metrics.summarized_turns,
+                        )
+                    )
+                llm_t0 = time.perf_counter()
                 response = self.llm.chat(bundle.messages, executor.schemas())
+                llm_ms = (time.perf_counter() - llm_t0) * 1000.0
                 outcome.turns = turn
                 outcome.prompt_tokens += response.usage.prompt_tokens
                 outcome.completion_tokens += response.usage.completion_tokens
@@ -536,16 +604,68 @@ class LocalAgentRuntime:
                 outcome.cost_usd += response.usage.estimated_cost_usd
                 if not response.tool_calls:
                     final_answer = response.content
+                    outcome.steps.append(
+                        StepRecord(
+                            run_id="pending",
+                            turn=turn,
+                            step_type="final",
+                            thought=response.content[:300],
+                            result_preview=response.content[:300],
+                            result_full=response.content,
+                            latency_ms=round(llm_ms, 2),
+                            prompt_tokens=response.usage.prompt_tokens,
+                            completion_tokens=response.usage.completion_tokens,
+                            cost_usd=response.usage.estimated_cost_usd,
+                            context_raw_tokens=bundle.metrics.raw_tokens,
+                            context_sent_tokens=bundle.metrics.sent_tokens,
+                            context_saved_tokens=bundle.metrics.saved_tokens,
+                            context_folded_count=bundle.metrics.folded_count,
+                        )
+                    )
                     break
+                outcome.steps.append(
+                    StepRecord(
+                        run_id="pending",
+                        turn=turn,
+                        step_type="llm_call",
+                        thought=(response.content or "")[:300],
+                        latency_ms=round(llm_ms, 2),
+                        prompt_tokens=response.usage.prompt_tokens,
+                        completion_tokens=response.usage.completion_tokens,
+                        cost_usd=response.usage.estimated_cost_usd,
+                        context_raw_tokens=bundle.metrics.raw_tokens,
+                        context_sent_tokens=bundle.metrics.sent_tokens,
+                        context_saved_tokens=bundle.metrics.saved_tokens,
+                        context_folded_count=bundle.metrics.folded_count,
+                    )
+                )
                 messages.append(_assistant_message(response))
                 for call in response.tool_calls:
+                    tool_t0 = time.perf_counter()
                     result = executor.call(call.name, call.arguments)
+                    tool_ms = (time.perf_counter() - tool_t0) * 1000.0
+                    outcome.steps.append(
+                        StepRecord(
+                            run_id="pending",
+                            turn=turn,
+                            step_type="tool_call",
+                            tool_name=call.name,
+                            tool_source="builtin",
+                            arguments_json=dict(call.arguments),
+                            result_preview=result.content[:300],
+                            result_full=result.content,
+                            ok=result.ok,
+                            error_msg=result.error,
+                            latency_ms=round(tool_ms, 2),
+                        )
+                    )
                     messages.append(_tool_message(call.id, call.name, result))
                     self._update_memory(memory, call.name, dict(call.arguments), result)
             else:
                 final_answer = "Turn budget exhausted before a final answer was produced."
         except Exception as exc:  # noqa: BLE001 - a failed task must still be graded
             outcome.error_summary = f"{type(exc).__name__}: {exc}"
+        outcome.diffs = executor.get_diffs()
         outcome.final_answer = final_answer
         outcome.duration_ms = (time.perf_counter() - started) * 1000.0
         return outcome
@@ -1163,6 +1283,14 @@ class EvalRunner:
                 eval_task_id=case.task_id,
             )
             run_id = self.trace_store.create_run(record)
+            if hasattr(self.trace_store, "append_step"):
+                for step in outcome.steps:
+                    self.trace_store.append_step(step.model_copy(update={"run_id": run_id}))
+            if outcome.diffs and hasattr(self.trace_store, "save_diffs"):
+                self.trace_store.save_diffs(
+                    run_id,
+                    [diff.model_copy(update={"run_id": run_id}) for diff in outcome.diffs],
+                )
         return EvalTaskResult(
             eval_run_id=eval_run_id,
             task_id=case.task_id,
