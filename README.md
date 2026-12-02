@@ -1,13 +1,3 @@
----
-title: Coding Agent Eval
-emoji: 🤖
-colorFrom: blue
-colorTo: indigo
-sdk: docker
-app_port: 7860
-pinned: false
----
-
 # Coding Agent Eval — 生产级 Coding Agent 与 Trace/Eval 评测平台
 
 [![CI](https://github.com/zyh1901519038-ops/coding-agent-eval/actions/workflows/ci.yml/badge.svg)](https://github.com/zyh1901519038-ops/coding-agent-eval/actions/workflows/ci.yml)

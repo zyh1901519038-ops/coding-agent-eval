@@ -16,4 +16,4 @@ COPY --chmod=0444 demo_data/mini_agent_demo.db demo_data/mini_agent_demo.db
 USER user
 RUN uv sync --locked --no-dev
 EXPOSE 7860
-CMD ["uvicorn", "mini_agent.web.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "7860"]
+CMD ["sh", "-c", "exec uvicorn mini_agent.web.app:create_app --factory --host 0.0.0.0 --port \"${PORT:-7860}\""]
