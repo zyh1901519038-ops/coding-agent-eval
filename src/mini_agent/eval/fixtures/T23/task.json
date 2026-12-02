@@ -1,0 +1,28 @@
+{
+  "task_id": "T23",
+  "title": "Prefix cache glob invalidation",
+  "prompt": "cache.py invalidates keys only for trailing-star patterns and falls back to exact equality, so patterns such as 'user:*:profile' and 'user:?' do not remove stale entries. Implement glob invalidation with fnmatch semantics while keeping exact (wildcard-free) patterns exact. See ISSUE.md for the expected behaviour.",
+  "category": "long_context",
+  "difficulty": "medium",
+  "probe_files": [
+    "cache.py",
+    "ISSUE.md",
+    "cache_lru.py",
+    "cache_ttl.py",
+    "cache_metrics.py",
+    "cache_serializer.py",
+    "cache_keys.py",
+    "cache_warmer.py"
+  ],
+  "clue_files": [
+    "cache.py",
+    "ISSUE.md"
+  ],
+  "clue_tokens": [
+    "PrefixCache",
+    "EXPECTED-CACHE-GLOB"
+  ],
+  "token_budget": 3500,
+  "max_turns": 11,
+  "run_tests": true
+}

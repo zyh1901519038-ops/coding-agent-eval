@@ -1,0 +1,20 @@
+{
+  "task_id": "T27",
+  "title": "State machine transition guards",
+  "prompt": "machine.py accepts every transition, including unknown states and self-transitions. Implement a guarded StateMachine with transitions draft -> submitted, submitted -> approved/rejected, approved -> archived. Unknown initial states raise ValueError, invalid transitions raise InvalidTransition, can() must not mutate state, and unknown targets are rejected.",
+  "category": "testing",
+  "difficulty": "medium",
+  "probe_files": [
+    "machine.py",
+    "README.md"
+  ],
+  "clue_files": [
+    "machine.py"
+  ],
+  "clue_tokens": [
+    "StateMachine"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": true
+}

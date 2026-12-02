@@ -1,0 +1,21 @@
+{
+  "task_id": "T16",
+  "title": "SQL-like filter and NULL ordering",
+  "prompt": "table_query.py treats a list filter as scalar equality and passes None to sorted(), which raises TypeError. Fix apply_query(): list/tuple/set filters mean IN, None matches both an explicit null and a missing field, sorting is stable, and rows with a null or missing sort key always go last in both ascending and descending order. Input rows must not be mutated.",
+  "category": "multi_file",
+  "difficulty": "medium",
+  "probe_files": [
+    "row_utils.py",
+    "table_query.py",
+    "README.md"
+  ],
+  "clue_files": [
+    "table_query.py"
+  ],
+  "clue_tokens": [
+    "apply_query"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

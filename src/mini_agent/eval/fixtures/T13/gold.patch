@@ -1,0 +1,23 @@
+--- a/cart.py
++++ b/cart.py
+@@ -18,6 +18,6 @@
+ 
+     def total(self, coupon=None):
+         gross = sum(item["price"] * item["quantity"] for item in self._items)
+-        after_coupon = apply_coupon(gross, coupon)
+-        after_items = apply_item_discounts(self._items, after_coupon)
+-        return add_tax(after_items)
++        after_items = apply_item_discounts(self._items, gross)
++        after_coupon = apply_coupon(after_items, coupon)
++        return add_tax(after_coupon)
+--- a/discounts.py
++++ b/discounts.py
+@@ -4,7 +4,7 @@
+ def apply_item_discounts(items, amount):
+     for item in items:
+         if item["discount"]:
+-            amount -= item["price"] * item["discount"]
++            amount -= item["price"] * item["quantity"] * item["discount"]
+     return round(amount, 2)
+ 
+ 

@@ -1,0 +1,21 @@
+{
+  "task_id": "T17",
+  "title": "DI container cycles and lifetimes",
+  "prompt": "container.py caches the registration tuple instead of the resolved instance, resolves every registration as a singleton, lets cycles raise RecursionError and reports unknown dependencies as KeyError. Fix Container.resolve(): honour the singleton flag, return fresh instances for non-singletons, detect circular dependencies with a clear ContainerError, and raise ContainerError for unknown names.",
+  "category": "multi_file",
+  "difficulty": "hard",
+  "probe_files": [
+    "container.py",
+    "services.py",
+    "README.md"
+  ],
+  "clue_files": [
+    "container.py"
+  ],
+  "clue_tokens": [
+    "Container"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

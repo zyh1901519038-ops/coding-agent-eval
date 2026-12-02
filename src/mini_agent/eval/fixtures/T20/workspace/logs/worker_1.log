@@ -1,0 +1,29 @@
+2026-05-11T08:01:00Z INFO ledger accounting rebuilt index request_id=req-010000 status=200 latency_ms=6
+2026-05-11T08:08:13Z INFO ledger accounting flushed batch request_id=req-010001 status=304 latency_ms=23
+2026-05-11T08:15:26Z INFO ledger accounting served request request_id=req-010002 status=500 latency_ms=40
+2026-05-11T08:22:39Z INFO ledger accounting evicted stale entry request_id=req-010003 status=201 latency_ms=57
+2026-05-11T08:29:52Z INFO ledger accounting renewed lease request_id=req-010004 status=400 latency_ms=74
+2026-05-11T08:36:05Z INFO ledger accounting processed message request_id=req-010005 status=200 latency_ms=91
+2026-05-11T08:43:18Z INFO ledger accounting persisted checkpoint request_id=req-010006 status=204 latency_ms=108
+2026-05-11T08:50:31Z INFO ledger accounting loaded configuration request_id=req-010007 status=404 latency_ms=125
+2026-05-11T08:57:44Z INFO ledger accounting rebuilt index request_id=req-010008 status=200 latency_ms=142
+2026-05-11T08:04:57Z INFO ledger accounting flushed batch request_id=req-010009 status=304 latency_ms=159
+2026-05-11T08:11:10Z INFO ledger accounting served request request_id=req-010010 status=500 latency_ms=176
+2026-05-11T08:18:23Z INFO ledger accounting evicted stale entry request_id=req-010011 status=201 latency_ms=193
+2026-05-11T09:25:36Z INFO ledger accounting renewed lease request_id=req-010012 status=400 latency_ms=210
+2026-05-11T09:32:49Z INFO ledger accounting processed message request_id=req-010013 status=200 latency_ms=227
+2026-05-11T09:39:02Z INFO ledger accounting persisted checkpoint request_id=req-010014 status=204 latency_ms=244
+2026-05-11T09:46:15Z INFO ledger accounting loaded configuration request_id=req-010015 status=404 latency_ms=261
+2026-05-11T09:53:28Z INFO ledger accounting rebuilt index request_id=req-010016 status=200 latency_ms=278
+2026-05-11T09:00:41Z INFO ledger accounting flushed batch request_id=req-010017 status=304 latency_ms=295
+2026-05-11T09:07:54Z INFO ledger accounting served request request_id=req-010018 status=500 latency_ms=312
+2026-05-11T09:14:07Z INFO ledger accounting evicted stale entry request_id=req-010019 status=201 latency_ms=329
+2026-05-11T09:21:20Z INFO ledger accounting renewed lease request_id=req-010020 status=400 latency_ms=346
+2026-05-11T09:28:33Z INFO ledger accounting processed message request_id=req-010021 status=200 latency_ms=363
+2026-05-11T09:35:46Z INFO ledger accounting persisted checkpoint request_id=req-010022 status=204 latency_ms=380
+2026-05-11T09:42:59Z INFO ledger accounting loaded configuration request_id=req-010023 status=404 latency_ms=397
+2026-05-11T10:49:12Z INFO ledger accounting rebuilt index request_id=req-010024 status=200 latency_ms=414
+2026-05-11T10:56:25Z INFO ledger accounting flushed batch request_id=req-010025 status=304 latency_ms=431
+2026-05-11T10:03:38Z INFO ledger accounting served request request_id=req-010026 status=500 latency_ms=448
+2026-05-11T10:10:51Z INFO ledger accounting evicted stale entry request_id=req-010027 status=201 latency_ms=465
+# end of ledger accounting log segment 1

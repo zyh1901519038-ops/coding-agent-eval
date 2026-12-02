@@ -1,0 +1,28 @@
+{
+  "task_id": "T20",
+  "title": "Ledger cent rounding drift",
+  "prompt": "ledger.py posts entries with binary floats, so the nightly reconciliation drifts and balances are not integer cents. The accounting contract in ISSUE.md requires half-up rounding to integer cents and an exact zero-sum balance check. Repair ledger.py without changing the public function names.",
+  "category": "long_context",
+  "difficulty": "hard",
+  "probe_files": [
+    "ledger.py",
+    "ISSUE.md",
+    "ledger_audit.py",
+    "ledger_report.py",
+    "currency_fx.py",
+    "tax_rules.py",
+    "invoice_render.py",
+    "bank_feed.py"
+  ],
+  "clue_files": [
+    "ledger.py",
+    "ISSUE.md"
+  ],
+  "clue_tokens": [
+    "post_entries",
+    "EXPECTED-LEDGER-CENTS"
+  ],
+  "token_budget": 3500,
+  "max_turns": 11,
+  "run_tests": true
+}

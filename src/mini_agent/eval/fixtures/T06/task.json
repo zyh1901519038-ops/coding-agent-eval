@@ -1,0 +1,19 @@
+{
+  "task_id": "T06",
+  "title": "Recursive JSON merge default-dict pollution",
+  "prompt": "json_merge.py deep-merges configuration documents. Because its accumulator is a mutable default argument, results from one call leak into later calls and recursive merges corrupt the shared object. Fix deep_merge() so every call is isolated, nested dictionaries merge recursively, lists and scalars replace the old value, and neither input is mutated.",
+  "category": "algorithm",
+  "difficulty": "hard",
+  "probe_files": [
+    "json_merge.py"
+  ],
+  "clue_files": [
+    "json_merge.py"
+  ],
+  "clue_tokens": [
+    "deep_merge"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

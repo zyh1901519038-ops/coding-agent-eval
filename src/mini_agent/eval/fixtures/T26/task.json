@@ -1,0 +1,20 @@
+{
+  "task_id": "T26",
+  "title": "Retry decorator semantics",
+  "prompt": "retry.py re-raises the wrong exception, sleeps after the final attempt, loses the wrapped function metadata and accepts max_attempts=0. Fix retry(): validate max_attempts, retry only the configured exception types, preserve __name__/__doc__ via functools.wraps, return the first success, re-raise the last matching exception, and sleep only between attempts using the module-level sleep() function.",
+  "category": "testing",
+  "difficulty": "medium",
+  "probe_files": [
+    "retry.py",
+    "README.md"
+  ],
+  "clue_files": [
+    "retry.py"
+  ],
+  "clue_tokens": [
+    "retry"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": true
+}

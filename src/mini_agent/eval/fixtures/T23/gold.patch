@@ -1,0 +1,24 @@
+--- a/cache.py
++++ b/cache.py
+@@ -1,4 +1,6 @@
+ """Prefix cache used by the read-through cache layer."""
++
++from fnmatch import fnmatchcase
+ 
+ 
+ class PrefixCache:
+@@ -12,10 +14,11 @@
+         self._store[key] = value
+ 
+     def invalidate(self, pattern):
++        if "*" not in pattern and "?" not in pattern:
++            self._store.pop(pattern, None)
++            return
+         for key in list(self._store):
+-            if pattern.endswith("*") and key.startswith(pattern[:-1]):
+-                del self._store[key]
+-            elif key == pattern:
++            if fnmatchcase(key, pattern):
+                 del self._store[key]
+ 
+     def size(self):

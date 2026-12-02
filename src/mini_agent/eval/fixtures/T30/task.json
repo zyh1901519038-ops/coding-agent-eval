@@ -1,0 +1,20 @@
+{
+  "task_id": "T30",
+  "title": "Priority task queue cancellation",
+  "prompt": "task_queue.py uses a permanent cancelled-name set, ignores available_at and can starve an available lower-priority task behind a future high-priority one. Fix TaskQueue: push(name, priority, available_at), pop(now) returns the highest-priority available task with FIFO order for ties, cancellation only affects tasks pending at cancel time, and tasks become available at their timestamp without blocking others.",
+  "category": "testing",
+  "difficulty": "hard",
+  "probe_files": [
+    "task_queue.py",
+    "README.md"
+  ],
+  "clue_files": [
+    "task_queue.py"
+  ],
+  "clue_tokens": [
+    "TaskQueue"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": true
+}

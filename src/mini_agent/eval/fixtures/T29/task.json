@@ -1,0 +1,20 @@
+{
+  "task_id": "T29",
+  "title": "Text patch uniqueness",
+  "prompt": "text_patch.py replaces every occurrence of the old text and silently succeeds when it is absent, which can corrupt generated files. Fix apply_patch(): reject empty old text, validate expected count, count non-overlapping occurrences, raise PatchError when the count differs, and only then replace.",
+  "category": "testing",
+  "difficulty": "medium",
+  "probe_files": [
+    "text_patch.py",
+    "README.md"
+  ],
+  "clue_files": [
+    "text_patch.py"
+  ],
+  "clue_tokens": [
+    "apply_patch"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": true
+}

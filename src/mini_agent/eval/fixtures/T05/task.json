@@ -1,0 +1,19 @@
+{
+  "task_id": "T05",
+  "title": "Deterministic topological sort",
+  "prompt": "topo.py orders build steps. The current implementation pops a LIFO stack, silently returns a partial order for cycles, and raises KeyError for unknown dependencies. Fix topological_sort() so independent nodes come out in lexicographic order, cycles raise ValueError naming the cycle, unknown nodes raise ValueError, and duplicate edges are harmless.",
+  "category": "algorithm",
+  "difficulty": "hard",
+  "probe_files": [
+    "topo.py"
+  ],
+  "clue_files": [
+    "topo.py"
+  ],
+  "clue_tokens": [
+    "topological_sort"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

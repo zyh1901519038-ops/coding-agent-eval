@@ -1,0 +1,22 @@
+{
+  "task_id": "T13",
+  "title": "Cart discount ordering",
+  "prompt": "The checkout flow in cart.py applies coupons before item discounts and discounts.py ignores quantity. The documented order is: sum the gross line totals, subtract per-item discounts (price * quantity * discount), then apply the coupon, then add 8% tax with two-decimal rounding. Repair both modules without changing public signatures.",
+  "category": "multi_file",
+  "difficulty": "medium",
+  "probe_files": [
+    "cart.py",
+    "discounts.py",
+    "pricing.py",
+    "README.md"
+  ],
+  "clue_files": [
+    "cart.py"
+  ],
+  "clue_tokens": [
+    "apply_item_discounts"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

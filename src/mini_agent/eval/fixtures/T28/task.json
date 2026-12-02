@@ -1,0 +1,20 @@
+{
+  "task_id": "T28",
+  "title": "Atomic key-value persistence",
+  "prompt": "kv_store.py writes JSON in place and swallows corrupt files, so a crash or failed replace loses data and invalid keys are accepted. Fix KVStore to validate keys (non-empty strings), persist through a fsync'd temporary file followed by os.replace, keep the old value if replace fails, raise ValueError for corrupt files, and chain load().",
+  "category": "testing",
+  "difficulty": "hard",
+  "probe_files": [
+    "kv_store.py",
+    "README.md"
+  ],
+  "clue_files": [
+    "kv_store.py"
+  ],
+  "clue_tokens": [
+    "KVStore"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": true
+}

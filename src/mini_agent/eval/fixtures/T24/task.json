@@ -1,0 +1,28 @@
+{
+  "task_id": "T24",
+  "title": "RBAC deny inheritance conflict",
+  "prompt": "rbac.py ignores deny rules and silently stops on inheritance cycles, so a denied permission can still be granted through another parent. Enforce the policy in ISSUE.md: any deny in the inheritance graph wins, cycles raise ValueError, unknown roles still raise KeyError, and allow alone is not enough when a deny exists.",
+  "category": "long_context",
+  "difficulty": "hard",
+  "probe_files": [
+    "rbac.py",
+    "ISSUE.md",
+    "rbac_policy.py",
+    "rbac_store.py",
+    "rbac_audit.py",
+    "role_loader.py",
+    "permission_matrix.py",
+    "tenant_scope.py"
+  ],
+  "clue_files": [
+    "rbac.py",
+    "ISSUE.md"
+  ],
+  "clue_tokens": [
+    "resolve_permission",
+    "EXPECTED-DENY-OVERRIDE"
+  ],
+  "token_budget": 3500,
+  "max_turns": 11,
+  "run_tests": true
+}

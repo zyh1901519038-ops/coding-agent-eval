@@ -1,0 +1,23 @@
+--- a/router.py
++++ b/router.py
+@@ -2,7 +2,10 @@
+ 
+ 
+ def route_priority(route):
+-    return route["path"]
++    order = route.get("order", 100)
++    if route["path"] == "*":
++        return (1, order, 0)
++    return (0, order, -len(route["path"]))
+ 
+ 
+ def compile_routes(routes):
+@@ -10,7 +13,7 @@
+ 
+     def dispatch(path):
+         for route in ordered:
+-            if path.startswith(route["path"]):
++            if route["path"] == "*" or path.startswith(route["path"]):
+                 return route["name"]
+         return "404"
+ 

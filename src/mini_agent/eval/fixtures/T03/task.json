@@ -1,0 +1,19 @@
+{
+  "task_id": "T03",
+  "title": "Interval merging",
+  "prompt": "merge_ranges.py merges appointment ranges but assumes the caller already sorted them. It also accepts inverted ranges and returns lists instead of tuples. Fix merge_ranges() so it sorts by start, merges overlapping and touching ranges, rejects ranges whose end is before their start with ValueError, and returns a list of (start, end) tuples without mutating the input.",
+  "category": "algorithm",
+  "difficulty": "medium",
+  "probe_files": [
+    "merge_ranges.py"
+  ],
+  "clue_files": [
+    "merge_ranges.py"
+  ],
+  "clue_tokens": [
+    "merge_ranges"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": false
+}

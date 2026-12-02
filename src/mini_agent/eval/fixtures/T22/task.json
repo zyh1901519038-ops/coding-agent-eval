@@ -1,0 +1,28 @@
+{
+  "task_id": "T22",
+  "title": "Template loop scope leak",
+  "prompt": "template.py renders a small for/expression language. It uses one shared scope dictionary, so an inner loop overwrites the outer loop variable and finds the wrong end tag for nested loops. Repair the renderer so each loop iteration uses a child scope, nested loops match their own endfor, the outer variable is visible inside nested loops, and missing names raise KeyError. ISSUE.md documents the expected output.",
+  "category": "long_context",
+  "difficulty": "hard",
+  "probe_files": [
+    "template.py",
+    "ISSUE.md",
+    "template_lexer.py",
+    "template_ast.py",
+    "template_filters.py",
+    "template_cache.py",
+    "template_loader.py",
+    "theme_registry.py"
+  ],
+  "clue_files": [
+    "template.py",
+    "ISSUE.md"
+  ],
+  "clue_tokens": [
+    "render_template",
+    "EXPECTED-LOOP-SCOPE"
+  ],
+  "token_budget": 3500,
+  "max_turns": 11,
+  "run_tests": true
+}

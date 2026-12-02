@@ -1,0 +1,20 @@
+{
+  "task_id": "T25",
+  "title": "Password policy hardening",
+  "prompt": "password.py only checks length 8 and one digit, but the product policy requires at least 10 characters, a lowercase letter, an uppercase letter, a digit, and one character from !@#$%^&*()-_=+, with no whitespace. Fix validate_password() and keep it a pure predicate returning bool.",
+  "category": "testing",
+  "difficulty": "easy",
+  "probe_files": [
+    "password.py",
+    "README.md"
+  ],
+  "clue_files": [
+    "password.py"
+  ],
+  "clue_tokens": [
+    "validate_password"
+  ],
+  "token_budget": 16000,
+  "max_turns": 12,
+  "run_tests": true
+}
