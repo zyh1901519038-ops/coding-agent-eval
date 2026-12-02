@@ -384,6 +384,14 @@ textarea:focus {
 .badge-llm { background: rgba(129, 140, 248, 0.16); color: var(--indigo); }
 
 /* ==================== LAUNCH BAR ==================== */
+.public-demo-banner {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.5rem;
+  background: var(--accent-soft);
+}
+
 .launch-bar {
   display: grid;
   grid-template-columns: 2.6fr 1.3fr 0.85fr 0.85fr 0.9fr auto;

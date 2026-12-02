@@ -235,6 +235,12 @@ def trigger_eval_run(
     ctx = _ctx(request)
     req = body or EvalRunTriggerRequest()
 
+    if ctx.public_demo is not None:
+        if req.mode != "mock":
+            raise HTTPException(status_code=400, detail="Public demo supports offline evals only")
+        ctx.public_demo.limit(request)
+        req = req.model_copy(update={"model": None})
+
     if req.mode == "live" and ctx.settings.api_key is None and not ctx.custom_eval_executor:
         raise HTTPException(
             status_code=400,
@@ -287,12 +293,15 @@ def trigger_eval_run(
         with ctx.eval_jobs_lock:
             return ctx.eval_jobs[job.job_id].model_dump(mode="json")
 
-    thread = threading.Thread(
-        target=_execute,
-        name=f"mini-agent-eval-{job.job_id[:8]}",
-        daemon=True,
-    )
-    thread.start()
+    if ctx.public_demo is not None:
+        ctx.public_demo.submit(_execute)
+    else:
+        thread = threading.Thread(
+            target=_execute,
+            name=f"mini-agent-eval-{job.job_id[:8]}",
+            daemon=True,
+        )
+        thread.start()
     return job.model_dump(mode="json")
 
 

@@ -10,7 +10,8 @@ import os
 import re
 import threading
 from collections import deque
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -46,6 +47,8 @@ from mini_agent.trace import (
     estimate_cost_usd,
     estimate_tokens,
 )
+
+from .public_demo import SAMPLE_FILE, SAMPLE_FIXED, PublicDemo, prepare_demo_settings
 
 # Prevent Windows registry misconfiguration from serving .js as text/plain under nosniff.
 mimetypes.add_type("text/javascript", ".js")
@@ -567,6 +570,7 @@ class WebAppContext:
     rollback_handler: RollbackHandler
     custom_run_executor: bool = False
     custom_eval_executor: bool = False
+    public_demo: PublicDemo | None = None
     eval_jobs: dict[str, EvalJobState] = field(default_factory=dict)
     eval_jobs_lock: threading.RLock = field(default_factory=threading.RLock)
 
@@ -663,7 +667,7 @@ def _find_sample_workspace_file(workspace: Path) -> str | None:
 
 
 def _build_offline_mock_script(
-    workspace: Path, task: str, strategy: StrategyName
+    workspace: Path, task: str, strategy: StrategyName, *, public_demo: bool = False
 ) -> list[dict[str, Any]]:
     """Build a deterministic multi-turn script that invokes real ToolRegistry tools."""
     sample_file = _find_sample_workspace_file(workspace)
@@ -688,6 +692,14 @@ def _build_offline_mock_script(
                 "think": "Step 2: search workspace for source symbols.",
                 "tool": "search_code",
                 "args": {"pattern": "def|class"},
+            }
+        )
+    if public_demo:
+        steps.append(
+            {
+                "think": "Fix the arithmetic in the sample function.",
+                "tool": "write_file",
+                "args": {"path": SAMPLE_FILE, "content": SAMPLE_FIXED},
             }
         )
     steps.append(
@@ -729,7 +741,9 @@ def _try_execute_with_real_runner(
 
     llm_client: Any
     if req.mode == "mock":
-        script = _build_offline_mock_script(run.workspace, req.task, req.strategy)
+        script = _build_offline_mock_script(
+            run.workspace, req.task, req.strategy, public_demo=settings.public_demo_mode
+        )
         llm_client = ScriptedMockLLM(script, model=run.model)
     else:
         llm_client = OpenAICompatLLM(
@@ -760,7 +774,7 @@ def _try_execute_with_real_runner(
 
     effective_budget = req.token_budget
     if effective_budget is None:
-        if req.mode == "mock" and req.strategy == "optimized":
+        if req.mode == "mock" and req.strategy == "optimized" and not settings.public_demo_mode:
             effective_budget = min(settings.context_token_budget, 420)
         else:
             effective_budget = settings.context_token_budget
@@ -1168,9 +1182,10 @@ def default_eval_executor(
     settings: Settings,
 ) -> dict[str, Any]:
     """Run EvalRunner (Pkg 3) if available, otherwise run standalone offline mock A/B simulation."""
-    real_result = _try_run_real_eval(req, store, settings)
-    if real_result is not None:
-        return real_result
+    if not settings.public_demo_mode:
+        real_result = _try_run_real_eval(req, store, settings)
+        if real_result is not None:
+            return real_result
 
     if req.mode == "live":
         raise RuntimeError("Live evaluation requires Pkg 3 EvalRunner (mini_agent.eval.runner).")
@@ -1392,12 +1407,33 @@ def create_app(
 ) -> FastAPI:
     """Create and configure the mini-agent FastAPI web console application."""
     resolved_settings = settings or Settings()
+    if resolved_settings.public_demo_mode:
+        if store is None:
+            resolved_settings = prepare_demo_settings(resolved_settings)
+        resolved_settings = resolved_settings.model_copy(
+            update={"api_key": None, "model": "mock", "sandbox_allow_network": False}
+        )
+        run_executor = eval_executor = rollback_handler = None
     resolved_store = store if store is not None else load_default_store(resolved_settings)
+    public_demo = PublicDemo() if resolved_settings.public_demo_mode else None
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        try:
+            yield
+        finally:
+            if public_demo is not None:
+                public_demo.close()
+                if store is None:
+                    close_store = getattr(resolved_store, "close", None)
+                    if close_store is not None:
+                        close_store()
 
     app = FastAPI(
         title="mini-agent Console",
         version=__version__,
         description="Local web console for B1 coding agent runs, traces, diffs, and evals.",
+        lifespan=lifespan,
     )
 
     app.state.web_ctx = WebAppContext(
@@ -1409,17 +1445,25 @@ def create_app(
         rollback_handler=rollback_handler or default_rollback_handler,
         custom_run_executor=run_executor is not None,
         custom_eval_executor=eval_executor is not None,
+        public_demo=public_demo,
     )
 
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next: Callable[..., Any]) -> Any:
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("X-Frame-Options", "DENY")
+        if public_demo is None:
+            response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         content_type = response.headers.get("content-type", "")
         if "text/html" in content_type:
-            response.headers.setdefault("Content-Security-Policy", _CSP_HEADER)
+            csp = _CSP_HEADER
+            if public_demo is not None:
+                csp = csp.replace(
+                    "frame-ancestors 'none'",
+                    "frame-ancestors 'self' https://huggingface.co",
+                )
+            response.headers.setdefault("Content-Security-Policy", csp)
         return response
 
     @app.exception_handler(TraceNotFoundError)

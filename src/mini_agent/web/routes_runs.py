@@ -34,6 +34,7 @@ from .app import (
     sanitize_filename_token,
     validate_relative_workspace_path,
 )
+from .public_demo import SANDBOX_MODE
 
 router = APIRouter(prefix="/api", tags=["runs"])
 
@@ -202,6 +203,7 @@ def get_health(request: Request) -> dict[str, Any]:
         "store_backend": type(ctx.store).__name__,
         "model": ctx.settings.model,
         "has_api_key": ctx.settings.api_key is not None,
+        "public_demo_mode": ctx.public_demo is not None,
         "timestamp": datetime.now(UTC).isoformat(),
     }
 
@@ -330,6 +332,8 @@ def get_run_detail(request: Request, run_id: str) -> dict[str, Any]:
     detail = ctx.store.get_run_detail(run_id)
     payload = detail.model_dump(mode="json")
     payload["metrics"] = _compute_run_metrics(detail)
+    if ctx.public_demo is not None:
+        payload["rollback_available"] = ctx.public_demo.rollback_workspace(detail.run) is not None
     return payload
 
 
@@ -339,15 +343,23 @@ def create_run(request: Request, body: CreateRunRequest) -> dict[str, Any]:
     task_text = body.task.strip()
     if not task_text:
         raise HTTPException(status_code=400, detail="Task must not be empty")
-    if "\x00" in body.workspace:
-        raise HTTPException(status_code=400, detail="Invalid workspace path")
-
-    workspace_path = Path(body.workspace).expanduser().resolve()
-    if not workspace_path.exists() or not workspace_path.is_dir():
-        raise HTTPException(
-            status_code=400,
-            detail=f"Workspace directory does not exist: {body.workspace}",
-        )
+    if ctx.public_demo is not None:
+        if body.workspace != ".":
+            raise HTTPException(status_code=400, detail="Public demo uses an isolated workspace")
+        if body.mode != "mock":
+            raise HTTPException(status_code=400, detail="Public demo supports offline runs only")
+        ctx.public_demo.limit(request)
+        body = body.model_copy(update={"model": None, "max_turns": 6, "token_budget": 6000})
+        workspace_path = Path(".")
+    else:
+        if "\x00" in body.workspace:
+            raise HTTPException(status_code=400, detail="Invalid workspace path")
+        workspace_path = Path(body.workspace).expanduser().resolve()
+        if not workspace_path.exists() or not workspace_path.is_dir():
+            raise HTTPException(
+                status_code=400,
+                detail=f"Workspace directory does not exist: {body.workspace}",
+            )
 
     if body.mode == "live" and ctx.settings.api_key is None and not ctx.custom_run_executor:
         raise HTTPException(
@@ -362,7 +374,9 @@ def create_run(request: Request, body: CreateRunRequest) -> dict[str, Any]:
     sandbox_mode = (
         "native-win32" if platform.system() == "Windows" else "native-posix"
     )
-    if body.mode == "mock":
+    if ctx.public_demo is not None:
+        sandbox_mode = SANDBOX_MODE
+    elif body.mode == "mock":
         sandbox_mode = f"{sandbox_mode}-mock"
 
     run = RunRecord(
@@ -373,6 +387,11 @@ def create_run(request: Request, body: CreateRunRequest) -> dict[str, Any]:
         sandbox_mode=sandbox_mode,
         status="running",
     )
+    execution_run = run
+    if ctx.public_demo is not None:
+        workspace_path = ctx.public_demo.create_workspace(run)
+        execution_run = run.model_copy(update={"workspace": workspace_path})
+        run = run.model_copy(update={"workspace": Path("/demo/workspaces") / run.run_id})
     ctx.store.create_run(run)
     ctx.broker.register(run.run_id)
 
@@ -382,13 +401,21 @@ def create_run(request: Request, body: CreateRunRequest) -> dict[str, Any]:
         normalized = (
             event if event.run_id == run.run_id else event.model_copy(update={"run_id": run.run_id})
         )
+        if ctx.public_demo is not None and normalized.event_type == "run_started":
+            normalized = normalized.model_copy(
+                update={"payload": {**normalized.payload, "workspace": run.workspace.as_posix()}}
+            )
         ctx.broker.publish(normalized)
 
     def _worker() -> None:
         try:
-            ctx.run_executor(run, req_copy, _emit, ctx.store, ctx.settings)
+            ctx.run_executor(execution_run, req_copy, _emit, ctx.store, ctx.settings)
         except Exception as exc:  # pragma: no cover - defensive error path
-            error_text = f"Run execution failed: {exc}"
+            error_text = (
+                "Public demo execution failed."
+                if ctx.public_demo is not None
+                else f"Run execution failed: {exc}"
+            )
             try:
                 ctx.store.finish_run(
                     run.run_id,
@@ -412,8 +439,13 @@ def create_run(request: Request, body: CreateRunRequest) -> dict[str, Any]:
         finally:
             ctx.broker.close(run.run_id)
 
-    worker = threading.Thread(target=_worker, name=f"mini-agent-run-{run.run_id[:8]}", daemon=True)
-    worker.start()
+    if ctx.public_demo is not None:
+        ctx.public_demo.submit(_worker)
+    else:
+        worker = threading.Thread(
+            target=_worker, name=f"mini-agent-run-{run.run_id[:8]}", daemon=True
+        )
+        worker.start()
 
     return {
         "run_id": run.run_id,
@@ -491,6 +523,12 @@ def rollback_run(
     ctx = _ctx(request)
     detail = ctx.store.get_run_detail(run_id)
     requested_path = body.file_path if body is not None else None
+    if ctx.public_demo is not None:
+        workspace = ctx.public_demo.rollback_workspace(detail.run)
+        if workspace is None:
+            raise HTTPException(status_code=403, detail="Rollback is limited to demo workspaces")
+        execution_run = detail.run.model_copy(update={"workspace": workspace})
+        detail = detail.model_copy(update={"run": execution_run})
 
     # Validate caller-provided path immediately before handing off to any rollback handler.
     if requested_path is not None:

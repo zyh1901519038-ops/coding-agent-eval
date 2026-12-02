@@ -139,6 +139,7 @@ function changeBadgeLetter(changeType) {
  * @param {Array<object>} diffs
  * @param {{
  *   selectedPath: string | null,
+ *   rollbackAvailable: boolean,
  *   onSelectFile: (path: string) => void,
  *   onRollbackAll: () => Promise<void>,
  *   onRollbackFile: (path: string) => Promise<void>,
@@ -209,7 +210,7 @@ export function renderDiffView(container, diffs, opts) {
       rollbackAllBtn.textContent = "一键回滚整次运行";
     }
   });
-  actions.appendChild(rollbackAllBtn);
+  if (opts.rollbackAvailable) actions.appendChild(rollbackAllBtn);
   toolbar.append(summary, actions);
 
   // Split view: file tree + unified diff viewer
@@ -284,7 +285,8 @@ export function renderDiffView(container, diffs, opts) {
     }
   });
 
-  fileHeader.append(pathWrap, rollbackFileBtn);
+  fileHeader.appendChild(pathWrap);
+  if (opts.rollbackAvailable) fileHeader.appendChild(rollbackFileBtn);
 
   const scrollWrap = document.createElement("div");
   scrollWrap.className = "diff-lines-scroll";

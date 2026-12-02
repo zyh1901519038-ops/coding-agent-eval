@@ -11,6 +11,7 @@ demo_workspace/
 data/
 reports/
 *.db
+!demo_data/mini_agent_demo.db
 *.db-wal
 *.db-shm
 .pytest_cache/

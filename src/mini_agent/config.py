@@ -27,6 +27,7 @@ def _canonical_keys(source: PydanticBaseSettingsSource) -> dict[str, Any]:
         (*_API_KEY_NAMES, "api_key"),
         ("LLM_MODEL", "model"),
         ("LLM_BASE_URL", "base_url"),
+        ("MINI_AGENT_DB_PATH", "DB_PATH", "db_path"),
     ):
         for name in names:
             if name in values:
@@ -57,7 +58,11 @@ class Settings(BaseSettings):
     )
     base_url: str = Field(default="https://api.deepseek.com/v1", validation_alias="LLM_BASE_URL")
     model: str = Field(default="deepseek-chat", validation_alias="LLM_MODEL")
-    db_path: Path = Path("data/mini_agent.db")
+    db_path: Path = Field(
+        default=Path("data/mini_agent.db"),
+        validation_alias=AliasChoices("MINI_AGENT_DB_PATH", "DB_PATH"),
+    )
+    public_demo_mode: bool = False
     reports_dir: Path = Path("reports")
     sandbox_timeout_s: PositiveInt = 20
     sandbox_memory_limit_mb: PositiveInt = 512

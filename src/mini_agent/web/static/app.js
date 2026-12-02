@@ -12,6 +12,7 @@ import {
 import { renderDiffView } from "/static/diff_view.js";
 
 const state = {
+  publicDemo: false,
   activeTab: "runs",
   activeSubtab: "steps",
   runs: [],
@@ -173,6 +174,16 @@ async function loadHealth() {
   const text = $("health-text");
   try {
     const info = await apiFetch("/api/health");
+    state.publicDemo = Boolean(info.public_demo_mode);
+    $("public-demo-banner").classList.toggle("hidden", !state.publicDemo);
+    $("input-workspace").readOnly = state.publicDemo;
+    $("select-mode").querySelector('[value="live"]').disabled = state.publicDemo;
+    $("input-model").disabled = state.publicDemo;
+    if (state.publicDemo) {
+      $("input-workspace").value = ".";
+      $("select-mode").value = "mock";
+      $("input-task").placeholder = "例如：修复示例加法函数";
+    }
     $("app-version").textContent = `v${info.version}`;
     dot.className = "dot dot-ok";
     text.textContent = `${info.store_backend} · ${info.has_api_key ? "API Ready" : "Offline Mock"}`;
@@ -443,6 +454,7 @@ function renderCurrentDiffView() {
   if (!detail) return;
   const root = $("diff-view-root");
   renderDiffView(root, detail.diffs || [], {
+    rollbackAvailable: detail.rollback_available !== false,
     selectedPath: state.selectedDiffPath,
     onSelectFile: (filePath) => {
       state.selectedDiffPath = filePath;
@@ -888,13 +900,18 @@ function populateEvalSelectors(preferIds = null) {
     optSel.appendChild(el("option", { value: ev.eval_run_id, textContent: text }));
   }
 
+  const preferred = state.publicDemo
+    ? state.evals.filter((e) => e.mode === "live").sort((a, b) => b.task_count - a.task_count)
+    : [];
   const defaultBase =
     state.evals.find((e) => e.eval_run_id === prevBase)?.eval_run_id ||
+    preferred.find((e) => e.strategy === "baseline")?.eval_run_id ||
     state.evals.find((e) => e.strategy === "baseline")?.eval_run_id ||
     state.evals[0].eval_run_id;
 
   const defaultOpt =
     state.evals.find((e) => e.eval_run_id === prevOpt)?.eval_run_id ||
+    preferred.find((e) => e.strategy === "optimized")?.eval_run_id ||
     state.evals.find((e) => e.strategy === "optimized")?.eval_run_id ||
     state.evals[0].eval_run_id;
 
